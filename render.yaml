@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+services:
+  - type: web
+    name: 3next-server
+    runtime: node
+    branch: main
+    plan: free
+    buildCommand: npm ci --include=dev && npm test && npm prune --omit=dev
+    startCommand: npm run start:prod
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+
