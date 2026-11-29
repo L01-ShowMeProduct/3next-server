@@ -34,13 +34,12 @@ export function parseLocal(raw: string, capturedAt: string): TaskDraft[] {
     throw new Error('Nhập từ 1 đến 12.000 ký tự để tách việc.');
 
   const verbs =
-    '(?:nop|gui|hop|mua|doc|lam|on|tra|in|sua|viet|goi|dang ky|hoan thanh|chuan bi|bo sung|thanh toan|don|tap|di|lay|kiem tra|tra loi|xem)';
+    '(?:nop|gui|hop|mua|doc|lam|on|tra|in|sua|viet|goi|dang ky|hoan thanh|chuan bi|bo sung|thanh toan|don|tap|di|lay|kiem tra|tra loi|xem|bao cao|coi lai)';
   const schedule =
     '(?:ngay kia|ngay mot|hom nay|toi nay|sang nay|chieu nay|trua nay|dem nay|' +
     'ngay mai|sang mai|chieu mai|toi mai|trua mai|mai|cuoi tuan|dau tuan sau|' +
-    'thu (?:hai|ba|tu|nam|sau|bay|[2-7])(?: tuan (?:sau|nay))?|' +
-    'chu nhat(?: tuan (?:sau|nay))?|' +
-    '(?:ngay\\s+)?\\d{1,2}[/.\\-]\\d{1,2}(?:[/.\\-]\\d{4})?|' +
+    '(?:(?:sang|trua|chieu|toi|dem)\\s+)?(?:thu (?:hai|ba|tu|nam|sau|bay|[2-7])|chu nhat)(?: tuan (?:sau|nay))?|' +
+    '(?:truoc\\s+)?(?:ngay\\s+)?\\d{1,2}[/.\\-]\\d{1,2}(?:[/.\\-]\\d{4})?|' +
     '(?:luc\\s+)?\\d{1,2}\\s*(?:h|gio|:)\\s*\\d{0,2}(?:\\s*(?:sang|chieu|toi|dem|trua))?)';
 
   const chunks = text
@@ -87,7 +86,7 @@ export function parseLocal(raw: string, capturedAt: string): TaskDraft[] {
     };
 
     const absolute = normalized.match(
-      /\b(?:ngay\s+)?(\d{1,2})[\/.\-](\d{1,2})(?:[\/.\-](\d{4}))?\b/,
+      /\b(?:truoc\s+)?(?:ngay\s+)?(\d{1,2})[\/.\-](\d{1,2})(?:[\/.\-](\d{4}))?\b/,
     );
     const relative = [
       ...normalized.matchAll(
@@ -115,6 +114,7 @@ export function parseLocal(raw: string, capturedAt: string): TaskDraft[] {
         candidate = new Date(Date.UTC(yy + 1, mm, dd));
       if (candidate.getUTCDate() === dd && candidate.getUTCMonth() === mm) {
         day = candidate;
+        if (absolute[0].startsWith('truoc ')) day.setUTCDate(day.getUTCDate() - 1);
         take(absolute);
       } else warning = 'Ngày trong câu chưa hợp lệ; bạn hãy chọn lại.';
     } else if (distance) {
@@ -176,9 +176,13 @@ export function parseLocal(raw: string, capturedAt: string): TaskDraft[] {
         : null;
     if (duration) take(duration);
 
-    let title = chunk;
-    for (const s of spans.sort((a, b) => b.start - a.start))
-      title = title.slice(0, s.start) + title.slice(s.end);
+    let title = '';
+    let cursor = 0;
+    for (const span of spans.sort((a, b) => a.start - b.start)) {
+      if (span.start > cursor) title += chunk.slice(cursor, span.start);
+      cursor = Math.max(cursor, span.end);
+    }
+    title += chunk.slice(cursor);
     title = title
       .replace(/\s+/g, ' ')
       .replace(/\s*(?:trước|lúc|vào|hạn|deadline|đến hạn)\s*$/iu, '')
