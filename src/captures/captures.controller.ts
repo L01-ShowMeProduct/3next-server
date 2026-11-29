@@ -63,7 +63,7 @@ export class CapturesController {
     summary: 'Tách task từ capture',
     description:
       '- `engine=local` → phân tích offline (không cần API key)\n' +
-      '- `engine=gemini` → gọi Gemini API (cần `apiKey`; model từ request hoặc GEMINI_MODEL của server)\n\n' +
+      '- `engine=gemini` → gọi Gemini API (key và model từ request hoặc GEMINI_API_KEY và GEMINI_MODEL của server)\n\n' +
       'Trả về capture với `status=review` và danh sách `drafts`.',
   })
   @ApiParam({ name: 'id', description: 'UUID của capture' })

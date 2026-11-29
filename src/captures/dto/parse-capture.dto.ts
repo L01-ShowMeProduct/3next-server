@@ -19,7 +19,7 @@ export class ParseCaptureDto {
 
   @ApiPropertyOptional({
     example: 'AIzaSy...',
-    description: 'Gemini API key (bắt buộc khi engine=gemini)',
+    description: 'Có thể bỏ khi server đã cấu hình GEMINI_API_KEY.',
   })
   @IsOptional() @IsString()
   apiKey?: string;

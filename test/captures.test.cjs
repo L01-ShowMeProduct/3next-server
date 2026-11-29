@@ -75,17 +75,18 @@ test('requires an explicitly selected or configured Gemini model before making a
   assert.equal(captures.findOne(capture.id).status, 'draft');
 });
 
-test('uses configured model, bounds the request and normalizes Gemini deadlines', async (t) => {
-  env(t, { GEMINI_MODEL: 'configured-model', GEMINI_TIMEOUT_MS: '1000' });
+test('uses the server key and model when omitted and normalizes Gemini deadlines', async (t) => {
+  env(t, { GEMINI_API_KEY: 'test-server-key', GEMINI_MODEL: 'configured-model', GEMINI_TIMEOUT_MS: '1000' });
   t.mock.method(global, 'fetch', async (url, options) => {
     assert.match(url, /\/configured-model:generateContent$/);
+    assert.equal(options.headers['x-goog-api-key'], 'test-server-key');
     assert.ok(options.signal instanceof AbortSignal);
     assert.deepEqual(JSON.parse(options.body).generationConfig, { responseMimeType: 'application/json' });
     return geminiResponse([{ title: 'Họp nhóm', due: '2026-11-10T09:00:00+07:00', hasTime: true, priority: 'high', minutes: 30 }]);
   });
   const captures = service();
   const capture = captures.create({ text: 'Ngày 10/11 họp lúc 9h', mode: 'text' });
-  const parsed = await captures.parse(capture.id, { engine: 'gemini', apiKey: 'local-test-key' });
+  const parsed = await captures.parse(capture.id, { engine: 'gemini' });
   assert.equal(parsed.drafts[0].due, '2026-11-10T02:00:00.000Z');
   assert.equal(parsed.drafts[0].hasTime, true);
 });

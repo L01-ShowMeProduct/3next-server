@@ -72,7 +72,9 @@ export class CapturesService {
         capture.drafts = parseLocal(capture.text, capture.capturedAt);
       } else {
         // Gemini engine
-        if (!dto.apiKey) throw new BadRequestException('Bạn chưa cung cấp apiKey cho Gemini.');
+        const apiKey = dto.apiKey?.trim() || process.env.GEMINI_API_KEY?.trim();
+        if (!apiKey)
+          throw new BadRequestException('Hãy cung cấp apiKey hoặc cấu hình GEMINI_API_KEY trên server.');
         const model = (dto.model ?? process.env.GEMINI_MODEL ?? '').trim();
         if (!model)
           throw new BadRequestException('Hãy cung cấp model Gemini hoặc cấu hình GEMINI_MODEL trên server.');
@@ -89,7 +91,7 @@ export class CapturesService {
           {
             method: 'POST',
             signal: AbortSignal.timeout(timeoutMs),
-            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': dto.apiKey },
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
             body: JSON.stringify({
               contents: [{ parts: [{ text: prompt }] }],
               generationConfig: { responseMimeType: 'application/json' },
