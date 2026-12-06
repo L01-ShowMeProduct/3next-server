@@ -29,7 +29,11 @@ export function parseLocal(raw: string, capturedAt: string): TaskDraft[] {
     throw new Error('Thời điểm ghi không hợp lệ.');
 
   const vietnamReference = new Date(reference.getTime() + VN_OFFSET_MS);
-  const text = raw.normalize('NFC').trim();
+  const text = raw
+    .normalize('NFC')
+    .trim()
+    // "mốt" (có dấu) là ngày kia; "một" là số 1 nên chỉ nhận "mốt" đứng riêng.
+    .replace(/(^|[\s,;])mốt(?=[\s,;.!?]|$)/giu, '$1ngày mốt');
   if (!text || text.length > 12000)
     throw new Error('Nhập từ 1 đến 12.000 ký tự để tách việc.');
 
@@ -168,11 +172,12 @@ export function parseLocal(raw: string, capturedAt: string): TaskDraft[] {
     const due = day ? new Date(day.getTime() - VN_OFFSET_MS) : null;
 
     const duration = normalized.match(
-      /\b(?:khoang|mat|danh|trong)\s+(\d{1,3})\s*(phut|tieng)\b/,
+      /\b(?:(?:khoang|mat|danh|trong)\s+(\d{1,3})\s*(phut|tieng)|(\d{1,2})\s*(tieng))\b/,
     );
     const minutes =
       duration
-        ? Number(duration[1]) * (duration[2] === 'tieng' ? 60 : 1)
+        ? Number(duration[1] ?? duration[3]) *
+          ((duration[2] ?? duration[4]) === 'tieng' ? 60 : 1)
         : null;
     if (duration) take(duration);
 
