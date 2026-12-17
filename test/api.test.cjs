@@ -50,39 +50,6 @@ test('widget-compatible capture, parse, confirm, rank and completion flow', asyn
   assert.ok(!(await request('GET', '/tasks?status=open&ranked=true')).body.tasks.some(t => t.id === task.id));
 });
 
-test('confirm saves edited drafts and rejects foreign edits before creating any task', async () => {
-  const created = await request('POST', '/captures', {
-    text: 'Ngày mai 9h họp nhóm, hôm nay gửi slide', mode: 'text',
-  });
-  const route = `/captures/${created.body.id}`;
-  const parsed = await request('POST', route + '/parse', { engine: 'local' });
-  assert.equal(parsed.status, 201);
-  assert.equal(parsed.body.drafts.length, 2);
-  const draft = parsed.body.drafts[1];
-  const edit = {
-    id: draft.id, title: 'Gửi slide cho nhóm', due: '2026-11-28T17:30:00+07:00',
-    hasTime: true, priority: 'high',
-  };
-  const selectedIds = [draft.id];
-  const before = (await request('GET', '/tasks')).body.total;
-  const unselected = { ...edit, id: parsed.body.drafts[0].id };
-  assert.equal((await request('POST', route + '/confirm', {
-    selectedIds, edits: [edit, unselected],
-  })).status, 400);
-  assert.equal((await request('GET', '/tasks')).body.total, before);
-  assert.equal((await request('GET', route)).body.status, 'review');
-
-  const saved = await request('POST', route + '/confirm', { selectedIds, edits: [edit] });
-  assert.equal(saved.status, 201);
-  assert.equal(saved.body.created, 1);
-  const task = saved.body.tasks[0];
-  assert.equal(task.title, edit.title);
-  assert.equal(task.due, '2026-11-28T10:30:00.000Z');
-  assert.equal(task.hasTime, true);
-  assert.equal(task.priority, 'high');
-  assert.equal((await request('GET', `/tasks/${task.id}`)).body.title, edit.title);
-});
-
 test('blank content and malformed fields produce client errors', async () => {
   assert.equal((await request('POST', '/captures', { text: '   ', mode: 'text' })).status, 400);
   assert.equal((await request('POST', '/tasks', { title: '   ' })).status, 400);
@@ -91,4 +58,32 @@ test('blank content and malformed fields produce client errors', async () => {
   assert.equal((await request('POST', '/tasks', { title: 'Task', due: '2026-11-10' })).status, 400);
   const created = await request('POST', '/tasks', { title: 'Valid title' });
   assert.equal((await request('PATCH', `/tasks/${created.body.id}`, { title: null })).status, 400);
+});
+
+test('edits sent by the mobile app survive request validation and reach the saved task', async () => {
+  const created = await request('POST', '/captures', { text: 'Mai 9 giờ họp nhóm', mode: 'text' });
+  const parsed = await request('POST', `/captures/${created.body.id}/parse`, { engine: 'local' });
+  const draft = parsed.body.drafts[0];
+  // Same shape as Task.toEdit() in mobile/lib/services/capture_api.dart
+  const confirmed = await request('POST', `/captures/${created.body.id}/confirm`, {
+    selectedIds: [draft.id],
+    edits: [{ id: draft.id, title: 'Họp nhóm đã sửa', due: '2026-12-20T02:00:00.000Z', hasTime: true, priority: 'low' }],
+  });
+  assert.equal(confirmed.status, 201);
+  assert.equal(confirmed.body.tasks[0].title, 'Họp nhóm đã sửa');
+  assert.equal(confirmed.body.tasks[0].due, '2026-12-20T02:00:00.000Z');
+  assert.equal(confirmed.body.tasks[0].priority, 'low');
+  const saved = await request('GET', `/tasks/${confirmed.body.tasks[0].id}`);
+  assert.equal(saved.body.title, 'Họp nhóm đã sửa');
+});
+
+test('malformed edits are rejected with 400 and the capture can still be confirmed', async () => {
+  const created = await request('POST', '/captures', { text: 'Mai họp nhóm', mode: 'text' });
+  const parsed = await request('POST', `/captures/${created.body.id}/parse`, { engine: 'local' });
+  const id = parsed.body.drafts[0].id;
+  const route = `/captures/${created.body.id}/confirm`;
+  assert.equal((await request('POST', route, { selectedIds: [id], edits: [{ id, priority: 'urgent' }] })).status, 400);
+  assert.equal((await request('POST', route, { selectedIds: [id], edits: [{ id, due: 'ngày mai' }] })).status, 400);
+  assert.equal((await request('POST', route, { selectedIds: [id], edits: 'not-an-array' })).status, 400);
+  assert.equal((await request('POST', route, { selectedIds: [id] })).status, 201);
 });

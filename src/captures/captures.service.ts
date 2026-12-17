@@ -3,13 +3,13 @@ import {
   GatewayTimeoutException, BadGatewayException, HttpException,
 } from '@nestjs/common';
 import { v4 as uuidv4 } from 'uuid';
-import { Capture, Task } from '../shared/types';
+import { Capture, Task, TaskDraft } from '../shared/types';
 import { TasksService } from '../tasks/tasks.service';
 import { parseLocal } from '../shared/parse-local';
 import { normalizeDue } from '../shared/deadline';
 import { CreateCaptureDto } from './dto/create-capture.dto';
 import { ParseCaptureDto } from './dto/parse-capture.dto';
-import { ConfirmCaptureDto } from './dto/confirm-capture.dto';
+import { ConfirmCaptureDto, DraftEditDto } from './dto/confirm-capture.dto';
 
 // Gemini API prompt – mirrored from mobile/src/platform.ts
 function extractionPrompt(text: string, capturedAt: string): string {
@@ -169,35 +169,53 @@ export class CapturesService {
     const draftIds = new Set(capture.drafts.map((d) => d.id));
     if ([...selectedIds].some((draftId) => !draftIds.has(draftId)))
       throw new BadRequestException('Danh sách draft đã thay đổi hoặc không thuộc capture. Hãy tải lại trước khi xác nhận.');
-    const selected = capture.drafts.filter((d) => selectedIds.has(d.id));
-    const edits = new Map((dto.edits ?? []).map((edit) => [edit.id, edit]));
-    if (edits.size !== (dto.edits?.length ?? 0) || [...edits.keys()].some((id) => !selectedIds.has(id))) {
-      throw new BadRequestException('Chỉ được sửa các bản nháp đã chọn, mỗi bản nháp một lần.');
+    const edits = new Map<string, DraftEditDto>();
+    for (const edit of dto.edits ?? []) {
+      if (!selectedIds.has(edit.id))
+        throw new BadRequestException('Bản sửa phải thuộc một draft đã chọn để lưu.');
+      if (edits.has(edit.id))
+        throw new BadRequestException('Mỗi draft chỉ được gửi một bản sửa.');
+      edits.set(edit.id, edit);
     }
+    // Apply and validate every edit before creating any task, so a bad edit leaves the capture intact for a retry.
+    const selected = capture.drafts
+      .filter((d) => selectedIds.has(d.id))
+      .map((d) => this.applyEdit(d, edits.get(d.id)));
     const tasks = this.tasksService.bulkCreate(
-      selected.map((draft) => {
-        const edit = edits.get(draft.id);
-        const title = edit?.title.trim() ?? draft.title;
-        if (!title) throw new BadRequestException('Tên công việc không được để trống.');
-        const due = edit ? normalizeDue(edit.due) : draft.due;
-        return {
-          title,
-          due,
-          hasTime: due !== null && (edit?.hasTime ?? draft.hasTime),
-          priority: edit?.priority ?? draft.priority,
-          minutes: draft.minutes,
-          status: 'open' as const,
-          completedAt: null,
-          sourceId: capture.id,
-          manualOrder: null,
-        };
-      }),
+      selected.map((d) => ({
+        title: d.title,
+        due: d.due,
+        hasTime: d.hasTime,
+        priority: d.priority,
+        minutes: d.minutes,
+        status: 'open' as const,
+        completedAt: null,
+        sourceId: capture.id,
+        manualOrder: null,
+      })),
     );
 
     // Remove confirmed capture from store
     this.captures = this.captures.filter((c) => c.id !== id);
 
     return { created: tasks.length, tasks };
+  }
+
+  /** Returns the draft with the user's edits applied; fields the edit leaves out keep the parsed value. */
+  private applyEdit(draft: TaskDraft, edit?: DraftEditDto): TaskDraft {
+    if (!edit) return draft;
+    const result = { ...draft };
+    if (edit.title !== undefined) {
+      const title = typeof edit.title === 'string' ? edit.title.trim() : '';
+      if (!title) throw new BadRequestException('Tên công việc không được để trống.');
+      result.title = title;
+    }
+    if (edit.due !== undefined) result.due = normalizeDue(edit.due);
+    if (edit.hasTime != null) result.hasTime = edit.hasTime;
+    if (!result.due) result.hasTime = false;
+    if (edit.priority != null) result.priority = edit.priority;
+    if (edit.minutes !== undefined) result.minutes = edit.minutes ?? null;
+    return result;
   }
 
   discard(id: string): { message: string } {

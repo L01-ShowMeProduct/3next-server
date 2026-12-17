@@ -119,3 +119,50 @@ test('invalid Gemini output and provider failures keep capture retryable', async
   await assert.rejects(captures.parse(capture.id, { engine: 'gemini', apiKey: 'local-test-key', model: 'test-model' }), hasStatus(400));
   assert.equal(captures.findOne(capture.id).status, 'draft');
 });
+
+test('confirm applies the user edits from the review screen instead of the parsed values', async () => {
+  const captures = service();
+  const capture = captures.create({ text: 'Mai 9 giờ họp nhóm, mua sách', mode: 'text' });
+  const parsed = await captures.parse(capture.id, { engine: 'local' });
+  const [meeting, book] = parsed.drafts;
+  const confirmed = captures.confirm(capture.id, {
+    selectedIds: [meeting.id, book.id],
+    edits: [
+      { id: meeting.id, title: '  Họp nhóm đồ án  ', due: null, hasTime: true, priority: 'high' },
+      { id: book.id, due: '2026-12-20T09:00:00+07:00', hasTime: true },
+    ],
+  });
+  const [first, second] = confirmed.tasks;
+  assert.equal(first.title, 'Họp nhóm đồ án');
+  assert.equal(first.due, null);
+  assert.equal(first.hasTime, false, 'a task without a deadline cannot have a time');
+  assert.equal(first.priority, 'high');
+  assert.equal(second.title, book.title, 'fields the edit leaves out keep the parsed value');
+  assert.equal(second.priority, book.priority);
+  assert.equal(second.due, '2026-12-20T02:00:00.000Z');
+  assert.equal(second.hasTime, true);
+});
+
+test('invalid edits are rejected before any task is created and the capture stays retryable', async () => {
+  const captures = service();
+  const capture = captures.create({ text: 'Mai họp nhóm, mua sách', mode: 'text' });
+  const parsed = await captures.parse(capture.id, { engine: 'local' });
+  const [a, b] = parsed.drafts;
+  const tasks = new TasksService();
+  const isolated = new CapturesService(tasks);
+  const own = isolated.create({ text: 'Mai họp nhóm, mua sách', mode: 'text' });
+  const ownDrafts = (await isolated.parse(own.id, { engine: 'local' })).drafts;
+  // edit for a draft that is not selected
+  assert.throws(() => captures.confirm(capture.id, { selectedIds: [a.id], edits: [{ id: b.id, title: 'x' }] }), hasStatus(400));
+  // two edits for the same draft
+  assert.throws(() => captures.confirm(capture.id, { selectedIds: [a.id], edits: [{ id: a.id }, { id: a.id }] }), hasStatus(400));
+  // a deadline without a timezone is ambiguous
+  assert.throws(() => isolated.confirm(own.id, {
+    selectedIds: ownDrafts.map(d => d.id),
+    edits: [{ id: ownDrafts[0].id, title: 'ok' }, { id: ownDrafts[1].id, due: '2026-12-20T09:00:00' }],
+  }), hasStatus(400));
+  assert.throws(() => isolated.confirm(own.id, { selectedIds: [ownDrafts[0].id], edits: [{ id: ownDrafts[0].id, title: '   ' }] }), hasStatus(400));
+  assert.equal(tasks.findAll().total, 0, 'no task is created when one edit is invalid');
+  assert.equal(isolated.findOne(own.id).status, 'review');
+  assert.equal(captures.confirm(capture.id, { selectedIds: [a.id] }).tasks[0].title, a.title);
+});

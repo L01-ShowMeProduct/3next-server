@@ -81,7 +81,8 @@ export class CapturesController {
   @ApiOperation({
     summary: 'Xác nhận drafts → tạo Task',
     description:
-      'Truyền `selectedIds` chứa id các draft muốn lưu và `edits` nếu cần sửa trước khi lưu. ' +
+      'Truyền `selectedIds` chứa id các draft muốn lưu. ' +
+      'Có thể gửi thêm `edits` để lưu tên, hạn, ưu tiên người dùng đã sửa trên bản nháp. ' +
       'Capture sẽ bị xoá sau khi xác nhận.',
   })
   @ApiParam({ name: 'id', description: 'UUID của capture' })
