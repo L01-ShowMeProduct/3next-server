@@ -5,11 +5,17 @@ import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { ReorderTasksDto } from './dto/reorder-tasks.dto';
 import { normalizeDue } from '../shared/deadline';
+import { JsonFileStore } from '../shared/json-store';
 
 @Injectable()
 export class TasksService {
-  /** In-memory store */
-  private tasks: Task[] = [];
+  /** Lưu ra file khi có DATA_DIR, nếu không thì chỉ giữ trong bộ nhớ */
+  private readonly store = JsonFileStore.fromEnv<Task>('tasks.json');
+  private tasks: Task[] = this.store.load();
+
+  private persist(): void {
+    this.store.save(this.tasks);
+  }
 
   // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -83,6 +89,7 @@ export class TasksService {
       manualOrder: null,
     };
     this.tasks.push(task);
+    this.persist();
     return task;
   }
 
@@ -96,6 +103,7 @@ export class TasksService {
     if (!task.due) task.hasTime = false;
     if (dto.priority != null) task.priority = dto.priority;
     if (dto.minutes !== undefined) task.minutes = dto.minutes ?? null;
+    this.persist();
     return task;
   }
 
@@ -103,6 +111,7 @@ export class TasksService {
     const task = this.find(id);
     task.status = status;
     task.completedAt = status === 'done' ? new Date().toISOString() : null;
+    this.persist();
     return task;
   }
 
@@ -110,6 +119,7 @@ export class TasksService {
     const idx = this.tasks.findIndex((t) => t.id === id);
     if (idx === -1) throw new NotFoundException(`Task "${id}" không tồn tại.`);
     this.tasks.splice(idx, 1);
+    this.persist();
     return { message: `Task "${id}" đã được xoá.` };
   }
 
@@ -122,6 +132,7 @@ export class TasksService {
         updated++;
       }
     }
+    if (updated > 0) this.persist();
     return { updated };
   }
 
@@ -134,6 +145,7 @@ export class TasksService {
       createdAt: now,
     }));
     this.tasks.push(...created);
+    this.persist();
     return created;
   }
 }
