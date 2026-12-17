@@ -41,9 +41,37 @@ export class TasksService {
     );
   }
 
+  /** Lý do ngắn gọn cho vị trí của việc trong danh sách xếp hạng, dùng đúng các tín hiệu của rankValue. */
+  private rankReason(t: Task, now: Date): string {
+    if (t.manualOrder !== null) return 'Bạn đã tự sắp xếp việc này';
+    const parts: string[] = [];
+    if (t.due) {
+      const hours = (new Date(t.due).getTime() - now.getTime()) / 3_600_000;
+      if (hours < 0) {
+        const late = -hours;
+        parts.push(
+          late < 1 ? 'Vừa quá hạn' : late < 24 ? `Quá hạn ${Math.floor(late)} giờ` : `Quá hạn ${Math.floor(late / 24)} ngày`,
+        );
+      } else if (hours <= 6) parts.push('Hạn trong 6 giờ tới');
+      else if (hours <= 24) parts.push('Hạn trong 24 giờ tới');
+      else if (hours <= 72) parts.push('Hạn trong 3 ngày tới');
+      else if (hours <= 168) parts.push('Hạn trong tuần này');
+      else parts.push('Hạn còn xa');
+    } else {
+      parts.push('Chưa có hạn');
+    }
+    if (t.priority === 'high') parts.push('ưu tiên cao');
+    else if (t.priority === 'low') parts.push('ưu tiên thấp');
+    return parts.join(', ');
+  }
+
   // ── Public methods ─────────────────────────────────────────────────────────
 
-  findAll(status?: string, priority?: string, ranked?: boolean): { tasks: Task[]; total: number; timeSemantics: 'utc' } {
+  findAll(
+    status?: string,
+    priority?: string,
+    ranked?: boolean,
+  ): { tasks: (Task & { reason?: string })[]; total: number; timeSemantics: 'utc' } {
     let list = [...this.tasks];
 
     if (status === 'open' || status === 'done')
@@ -53,7 +81,7 @@ export class TasksService {
 
     if (ranked) {
       const now = new Date();
-      list = list
+      const sorted = list
         .filter((t) => t.status === 'open')
         .sort((a, b) => {
           if (a.manualOrder !== null || b.manualOrder !== null)
@@ -64,6 +92,8 @@ export class TasksService {
             a.createdAt.localeCompare(b.createdAt)
           );
         });
+      const withReason = sorted.map((t) => ({ ...t, reason: this.rankReason(t, now) }));
+      return { tasks: withReason, total: withReason.length, timeSemantics: 'utc' };
     }
 
     return { tasks: list, total: list.length, timeSemantics: 'utc' };

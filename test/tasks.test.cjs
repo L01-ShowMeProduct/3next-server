@@ -43,3 +43,27 @@ test('rejects ambiguous or impossible timestamps before storing a task', () => {
   assert.throws(() => service.update(task.id, { title: 'Changed title', due: '2026-11-10T09:00:00' }), error => error.getStatus?.() === 400);
   assert.equal(task.title, 'Original title');
 });
+
+test('ranked list explains each position with a reason', () => {
+  const service = new TasksService();
+  const hour = 3600_000;
+  const late = service.create({ title: 'Trễ', due: new Date(Date.now() - 30 * hour).toISOString(), hasTime: true, priority: 'high' });
+  const soon = service.create({ title: 'Sắp', due: new Date(Date.now() + 3 * hour).toISOString(), hasTime: true, priority: 'medium' });
+  const none = service.create({ title: 'Không hạn', priority: 'low' });
+  const week = service.create({ title: 'Tuần', due: new Date(Date.now() + 100 * hour).toISOString(), priority: 'medium' });
+  const ranked = service.findAll('open', undefined, true).tasks;
+  const reason = (t) => ranked.find((r) => r.id === t.id).reason;
+  assert.equal(reason(late), 'Quá hạn 1 ngày, ưu tiên cao');
+  assert.equal(reason(soon), 'Hạn trong 6 giờ tới');
+  assert.equal(reason(week), 'Hạn trong tuần này');
+  assert.equal(reason(none), 'Chưa có hạn, ưu tiên thấp');
+  // Danh sách thường không có lý do, và lý do không bị lưu vào task.
+  assert.equal(service.findAll().tasks.some((t) => 'reason' in t), false);
+});
+
+test('a manual order is explained as the user\'s own choice', () => {
+  const service = new TasksService();
+  const a = service.create({ title: 'A' });
+  service.reorder({ orders: [{ id: a.id, manualOrder: 1 }] });
+  assert.equal(service.findAll('open', undefined, true).tasks[0].reason, 'Bạn đã tự sắp xếp việc này');
+});
