@@ -1,6 +1,6 @@
 # 3Next Server
 
-Backend NestJS cho bản Android demo. API hỗ trợ nhập văn bản, tách việc tiếng Việt theo quy tắc, lưu bản nháp đã chỉnh sửa và xếp hạng Top 3. Bản demo dùng RAM chung và chưa có đăng nhập. Chỉ dùng dữ liệu thử vì ai có URL đều có thể truy cập API, và dữ liệu sẽ mất khi dịch vụ khởi động lại.
+Backend NestJS cho bản Android demo. API hỗ trợ nhập văn bản, tách việc tiếng Việt theo quy tắc, lưu bản nháp đã chỉnh sửa và xếp hạng Top 3. Task được lưu ra file `tasks.json` trong thư mục `DATA_DIR` (mặc định `/home/data` trên Azure App Service), còn ghi chú đang tách việc chỉ nằm trong bộ nhớ. Chưa có đăng nhập nên mọi người dùng chung một kho dữ liệu. Chỉ dùng dữ liệu thử vì ai có URL đều có thể truy cập API.
 
 ## Deploy lên Render
 
