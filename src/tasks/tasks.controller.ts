@@ -3,7 +3,7 @@ import {
   Param, Body, Query,
 } from '@nestjs/common';
 import {
-  ApiTags, ApiOperation, ApiQuery, ApiParam, ApiResponse,
+  ApiBearerAuth, ApiTags, ApiOperation, ApiQuery, ApiParam, ApiResponse,
 } from '@nestjs/swagger';
 import { TasksService } from './tasks.service';
 import { CreateTaskDto } from './dto/create-task.dto';
@@ -12,7 +12,8 @@ import { UpdateStatusDto } from './dto/update-status.dto';
 import { ReorderTasksDto } from './dto/reorder-tasks.dto';
 
 @ApiTags('Tasks')
-@Controller('tasks')
+@ApiBearerAuth()
+@Controller('v2/tasks')
 export class TasksController {
   constructor(private readonly tasksService: TasksService) {}
 

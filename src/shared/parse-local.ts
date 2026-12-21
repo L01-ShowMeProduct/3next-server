@@ -38,10 +38,10 @@ export function parseLocal(raw: string, capturedAt: string): TaskDraft[] {
     throw new Error('Nhập từ 1 đến 12.000 ký tự để tách việc.');
 
   const verbs =
-    '(?:nop|gui|hop|mua|doc|lam|on|tra|in|sua|viet|goi|dang ky|hoan thanh|chuan bi|bo sung|thanh toan|don|tap|di|lay|kiem tra|tra loi|xem|bao cao|coi lai)';
+    '(?:nop|gui|hop|mua|san(?= sale\\b)|doc|lam|on|tra|in|sua|viet|goi|dang ky|hoan thanh|chuan bi|bo sung|thanh toan|don|tap|di|lay|kiem tra|tra loi|xem|bao cao|coi lai)';
   const schedule =
     '(?:ngay kia|ngay mot|hom nay|toi nay|sang nay|chieu nay|trua nay|dem nay|' +
-    'ngay mai|sang mai|chieu mai|toi mai|trua mai|mai|cuoi tuan|dau tuan sau|' +
+    't[2-7]|truoc tuan sau|ngay mai|sang mai|chieu mai|toi mai|trua mai|mai|cuoi tuan|dau tuan sau|' +
     '(?:(?:sang|trua|chieu|toi|dem)\\s+)?(?:thu (?:hai|ba|tu|nam|sau|bay|[2-7])|chu nhat)(?: tuan (?:sau|nay))?|' +
     '(?:truoc\\s+)?(?:ngay\\s+)?\\d{1,2}[/.\\-]\\d{1,2}(?:[/.\\-]\\d{4})?|' +
     '(?:luc\\s+)?\\d{1,2}\\s*(?:h|gio|:)\\s*\\d{0,2}(?:\\s*(?:sang|chieu|toi|dem|trua))?)';
@@ -105,9 +105,9 @@ export function parseLocal(raw: string, capturedAt: string): TaskDraft[] {
       /\b(?:sau|trong)\s+(\d{1,3})\s+ngay(?:\s+nua)?\b/,
     );
     const weekday = normalized.match(
-      /\b(?:thu\s+(hai|ba|tu|nam|sau|bay|[2-7])|chu nhat)(?:\s+(tuan sau|tuan nay))?\b/,
+      /\b(truoc\s+)?(?:thu\s+(hai|ba|tu|nam|sau|bay|[2-7])|t([2-7])|chu nhat|cn)(?:\s+(tuan sau|tuan nay))?\b/,
     );
-    const week = normalized.match(/\b(?:cuoi tuan|dau tuan sau)\b/);
+    const week = normalized.match(/\b(?:cuoi tuan|dau tuan sau|truoc tuan sau)\b/);
 
     if (absolute) {
       const dd = Number(absolute[1]),
@@ -132,11 +132,16 @@ export function parseLocal(raw: string, capturedAt: string): TaskDraft[] {
       take(relative);
     } else if (weekday) {
       day = localDay(vietnamReference);
-      const target = weekday[1] ? days[weekday[1]] : 0;
+      const target = days[weekday[2] ?? weekday[3]] ?? 0;
       let delta = (target - day.getUTCDay() + 7) % 7;
-      if (weekday[2] === 'tuan sau') {
+      if (weekday[4] === 'tuan sau') {
         const monday = (day.getUTCDay() + 6) % 7;
         delta = 7 - monday + (target === 0 ? 6 : target - 1);
+      }
+      // "Trước T7" is end of Friday. "Trước 9h T7" still means Saturday at 09:00.
+      if (weekday[1]) {
+        if (!delta && !weekday[4]) delta = 7;
+        delta--;
       }
       day.setUTCDate(day.getUTCDate() + delta);
       take(weekday);
@@ -179,7 +184,14 @@ export function parseLocal(raw: string, capturedAt: string): TaskDraft[] {
         ? Number(duration[1] ?? duration[3]) *
           ((duration[2] ?? duration[4]) === 'tieng' ? 60 : 1)
         : null;
-    if (duration) take(duration);
+    if (duration) {
+      take(duration);
+      const prefix = normalized.slice(0, duration.index);
+      const glue = prefix.match(/\s+(?:va can|trong)\s*$/);
+      if (glue) take(glue);
+    }
+    const label = normalized.match(/(?:^|,)\s*(high|medium|low)\s*(?=,|$)/);
+    if (label) take(label);
 
     let title = '';
     let cursor = 0;
@@ -191,6 +203,7 @@ export function parseLocal(raw: string, capturedAt: string): TaskDraft[] {
     title = title
       .replace(/\s+/g, ' ')
       .replace(/\s*(?:trước|lúc|vào|hạn|deadline|đến hạn)\s*$/iu, '')
+      .replace(/,\s*,/g, ',')
       .replace(/^[\s,:\-]+|[\s,:\-]+$/g, '')
       .trim();
     if (!title) title = chunk;
@@ -198,7 +211,9 @@ export function parseLocal(raw: string, capturedAt: string): TaskDraft[] {
 
     const urgent = /\b(gap|khan cap|quan trong|uu tien cao)\b/.test(normalized);
     const low = /\b(khong gap|uu tien thap|luc ranh)\b/.test(normalized);
-    const priority: Priority = low
+    const priority: Priority = label
+      ? label[1] as Priority
+      : low
       ? 'low'
       : urgent
       ? 'high'

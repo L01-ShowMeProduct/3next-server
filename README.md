@@ -1,6 +1,12 @@
 # 3Next Server
 
-Backend NestJS cho bản Android demo. API hỗ trợ nhập văn bản, tách việc tiếng Việt theo quy tắc, lưu bản nháp đã chỉnh sửa và xếp hạng Top 3. Task được lưu ra file `tasks.json` trong thư mục `DATA_DIR` (mặc định `/home/data` trên Azure App Service), còn ghi chú đang tách việc chỉ nằm trong bộ nhớ. Chưa có đăng nhập nên mọi người dùng chung một kho dữ liệu. Chỉ dùng dữ liệu thử vì ai có URL đều có thể truy cập API.
+## RC3 · dữ liệu riêng theo bản cài
+
+Ứng dụng Android RC3 gọi `/v2/tasks` và `/v2/captures` qua HTTPS. Mỗi bản cài tạo một khóa ngẫu nhiên 32 byte và dùng chung với widget trên máy. Máy chủ chỉ lưu mã băm để phân vùng dữ liệu. Trong Swagger (`/api`), dùng Authorize với một khóa kiểm thử gồm 64 ký tự hex ngẫu nhiên. Không dùng khóa từ điện thoại hoặc ghi khóa vào nhật ký.
+
+- Phiên bản cũ không còn đồng bộ. Gỡ app hoặc xóa dữ liệu sẽ làm mất quyền truy cập danh sách của bản cài cũ. Chưa hỗ trợ khôi phục tài khoản hay đồng bộ giữa các máy.
+- Phục vụ một tiến trình, một instance. Lưu việc trong `tasks-v2.json` dưới `DATA_DIR` (mặc định `/home/data` trên Azure App Service). Giữ riêng `tasks.json` cũ vì không thể xác định chủ sở hữu. Không công khai hoặc tự chuyển các việc cũ. Bản nháp chỉ ở bộ nhớ. Nếu không có thư mục dữ liệu thì khởi động lại sẽ mất dữ liệu.
+- GitHub Actions triển khai nhánh main lên Azure App Service. Sau khi triển khai, kiểm tra `/healthz` có `apiVersion: 2`, danh sách riêng giữa hai phiên và API từ chối yêu cầu không có khóa. Tránh khôi phục RC2 vì sẽ mở lại kho dữ liệu chung.
 
 ## Deploy lên Render
 

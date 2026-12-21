@@ -5,22 +5,20 @@ import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { ReorderTasksDto } from './dto/reorder-tasks.dto';
 import { normalizeDue } from '../shared/deadline';
-import { JsonFileStore } from '../shared/json-store';
+import { Installation } from '../shared/installation';
 
 @Injectable()
 export class TasksService {
-  /** Lưu ra file khi có DATA_DIR, nếu không thì chỉ giữ trong bộ nhớ */
-  private readonly store = JsonFileStore.fromEnv<Task>('tasks.json');
-  private tasks: Task[] = this.store.load();
+  constructor(private readonly store: Installation) {}
 
-  private persist(): void {
-    this.store.save(this.tasks);
-  }
+  // Read the current partition at mutation time, including after an async parse.
+  private get tasks(): Task[] { return this.store.load(); }
+  private persist(tasks: Task[]): void { this.store.save(tasks); }
 
   // ── Helpers ────────────────────────────────────────────────────────────────
 
-  private find(id: string): Task {
-    const t = this.tasks.find((t) => t.id === id);
+  private find(id: string, tasks = this.tasks): Task {
+    const t = tasks.find((t) => t.id === id);
     if (!t) throw new NotFoundException(`Task "${id}" không tồn tại.`);
     return t;
   }
@@ -118,13 +116,13 @@ export class TasksService {
       sourceId: uuidv4(),
       manualOrder: null,
     };
-    this.tasks.push(task);
-    this.persist();
+    this.persist([...this.tasks, task]);
     return task;
   }
 
   update(id: string, dto: UpdateTaskDto): Task {
-    const task = this.find(id);
+    const tasks = this.tasks;
+    const task = this.find(id, tasks);
     const title = dto.title !== undefined ? this.cleanTitle(dto.title) : undefined;
     const due = dto.due !== undefined ? normalizeDue(dto.due) : undefined;
     if (title !== undefined) task.title = title;
@@ -133,37 +131,38 @@ export class TasksService {
     if (!task.due) task.hasTime = false;
     if (dto.priority != null) task.priority = dto.priority;
     if (dto.minutes !== undefined) task.minutes = dto.minutes ?? null;
-    this.persist();
+    this.persist(tasks);
     return task;
   }
 
   updateStatus(id: string, status: 'open' | 'done'): Task {
-    const task = this.find(id);
+    const tasks = this.tasks;
+    const task = this.find(id, tasks);
     task.status = status;
     task.completedAt = status === 'done' ? new Date().toISOString() : null;
-    this.persist();
+    this.persist(tasks);
     return task;
   }
 
   remove(id: string): { message: string } {
-    const idx = this.tasks.findIndex((t) => t.id === id);
+    const tasks = this.tasks;
+    const idx = tasks.findIndex((t) => t.id === id);
     if (idx === -1) throw new NotFoundException(`Task "${id}" không tồn tại.`);
-    this.tasks.splice(idx, 1);
-    this.persist();
+    tasks.splice(idx, 1);
+    this.persist(tasks);
     return { message: `Task "${id}" đã được xoá.` };
   }
 
   reorder(dto: ReorderTasksDto): { updated: number } {
-    let updated = 0;
-    for (const item of dto.orders) {
-      const task = this.tasks.find((t) => t.id === item.id);
-      if (task) {
-        task.manualOrder = item.manualOrder;
-        updated++;
-      }
-    }
-    if (updated > 0) this.persist();
-    return { updated };
+    const tasks = this.tasks;
+    const ordered = dto.orders.map(item => {
+      const task = tasks.find(t => t.id === item.id);
+      if (!task) throw new NotFoundException('Không tìm thấy việc.');
+      return { task, order: item.manualOrder };
+    });
+    for (const { task, order } of ordered) task.manualOrder = order;
+    this.persist(tasks);
+    return { updated: ordered.length };
   }
 
   /** Called by CapturesService when user confirms drafts */
@@ -174,8 +173,7 @@ export class TasksService {
       id: uuidv4(),
       createdAt: now,
     }));
-    this.tasks.push(...created);
-    this.persist();
+    this.persist([...this.tasks, ...created]);
     return created;
   }
 }

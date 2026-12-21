@@ -3,7 +3,7 @@ import {
   Param, Body,
 } from '@nestjs/common';
 import {
-  ApiTags, ApiOperation, ApiParam, ApiResponse,
+  ApiBearerAuth, ApiTags, ApiOperation, ApiParam, ApiResponse,
 } from '@nestjs/swagger';
 import { CapturesService } from './captures.service';
 import { CreateCaptureDto } from './dto/create-capture.dto';
@@ -11,7 +11,8 @@ import { ParseCaptureDto } from './dto/parse-capture.dto';
 import { ConfirmCaptureDto } from './dto/confirm-capture.dto';
 
 @ApiTags('Captures')
-@Controller('captures')
+@ApiBearerAuth()
+@Controller('v2/captures')
 export class CapturesController {
   constructor(private readonly capturesService: CapturesService) {}
 

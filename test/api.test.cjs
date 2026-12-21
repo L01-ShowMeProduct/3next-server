@@ -13,8 +13,11 @@ before(async () => {
   base = await app.getUrl();
 });
 after(async () => { await app?.close(); });
-async function request(method, route, body) {
-  const response = await fetch(base + route, { method, headers: { 'Content-Type': 'application/json' },
+const tokenA = 'a'.repeat(64);
+const tokenB = 'b'.repeat(64);
+async function request(method, route, body, token = tokenA) {
+  if (/^\/(tasks|captures)/.test(route)) route = '/v2' + route;
+  const response = await fetch(base + route, { method, headers: { 'Content-Type': 'application/json', ...(token ? {Authorization: 'Bearer ' + token} : {}) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   return { status: response.status, body: await response.json() };
 }
@@ -86,4 +89,37 @@ test('malformed edits are rejected with 400 and the capture can still be confirm
   assert.equal((await request('POST', route, { selectedIds: [id], edits: [{ id, due: 'ngày mai' }] })).status, 400);
   assert.equal((await request('POST', route, { selectedIds: [id], edits: 'not-an-array' })).status, 400);
   assert.equal((await request('POST', route, { selectedIds: [id] })).status, 201);
+});
+
+test('no legacy or anonymous access; two installations stay isolated throughout capture and task lifecycle', async () => {
+  for (const route of ['/tasks','/captures']) {
+    assert.equal((await fetch(base + route)).status, 404);
+    assert.equal((await request('GET', route, undefined, null)).status, 401);
+    assert.equal((await request('POST', route, {}, 'bad')).status, 401);
+  }
+  const b = (method, route, body) => request(method, route, body, tokenB);
+  const a = await request('POST', '/captures', { text: 'Mai mua sách', mode: 'text' });
+  const path = '/captures/' + a.body.id;
+  assert.equal((await b('GET', '/captures')).body.total, 0);
+  for (const [method, suffix, body] of [
+    ['GET', ''], ['DELETE', ''], ['POST', '/parse', {engine:'local'}],
+  ]) assert.equal((await b(method, path + suffix, body)).status, 404);
+  const draft = (await request('POST', path + '/parse', {engine:'local'})).body.drafts[0];
+  const selectedIds = [draft.id];
+  assert.equal((await b('POST', path + '/confirm', { selectedIds })).status, 404);
+  const saved = await request('POST', path + '/confirm', { selectedIds });
+  const id = saved.body.tasks[0].id;
+  assert.equal((await b('GET', '/tasks?status=open&ranked=true')).body.total, 0);
+  const own = (await b('POST', '/tasks', {title:'B'})).body;
+  const task = '/tasks/' + id;
+  for (const [method, suffix, body] of [
+    ['GET',''], ['PATCH','',{title:'changed'}], ['PATCH','/status',{status:'done'}], ['DELETE',''],
+  ]) assert.equal((await b(method, task + suffix, body)).status, 404);
+  const orders = [{id:own.id,manualOrder:1},{id,manualOrder:2}];
+  assert.equal((await b('PATCH', '/tasks/reorder', {orders})).status, 404);
+  assert.deepEqual((await b('GET', '/tasks')).body.tasks, [own]);
+  assert.deepEqual((await request('GET',task)).body, saved.body.tasks[0]);
+  assert.equal((await request('PATCH',task,{title:'Edited',due:null})).body.title,'Edited');
+  assert.equal((await request('DELETE',task)).status,200);
+  assert.equal((await request('GET',task)).status,404);
 });

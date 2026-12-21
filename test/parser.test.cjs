@@ -61,3 +61,28 @@ test('does not invent dates and keeps low-priority negation', () => {
   assert.equal(timeOnly.due, null);
   assert.ok(timeOnly.warning);
 });
+
+test('RC3: three separate actions, short weekday and before next week (Vietnam)', () => {
+  const at = '2026-12-21T18:33:00+07:00';
+  const text = 'làm bt giải tích 1 trước t7, hoàn thành công việc web dev trước tuần sau, săn sale sách cuối năm';
+  const expected = [
+    ['Làm bt giải tích 1','2026-12-25T16:59:00.000Z'],
+    ['Hoàn thành công việc web dev','2026-12-27T16:59:00.000Z'],
+    ['Săn sale sách cuối năm',null],
+  ];
+  assert.deepEqual(parseLocal(text, at).map(t => [t.title,t.due]),expected);
+  assert.equal(parseLocal('Mua bút, vở và giấy',at).length,1);
+  assert.equal(parseLocal('Nộp trước 9h T7',at)[0].due,'2026-12-26T02:00:00.000Z');
+  assert.equal(parseLocal('Thi trước thứ hai tuần sau',at)[0].due,'2026-12-27T16:59:00.000Z');
+  assert.equal(parseLocal('Chạy bộ trước tuần sau','2026-12-27T10:30:00+07:00')[0].due,'2026-12-27T16:59:00.000Z');
+});
+
+test('explicit priority labels and trailing duration qualifiers', () => {
+  const drafts = parseLocal('Đọc sách, LOW; Nộp bài, high, hạn 22/11; Họp nhóm trong khoảng 1 tiếng',reference);
+  assert.equal(drafts[0].priority,'low');
+  assert.equal(drafts[0].title,'Đọc sách');
+  assert.equal(drafts[1].priority,'high');
+  assert.equal(drafts[1].title,'Nộp bài');
+  assert.equal(drafts[2].title,'Họp nhóm');
+  assert.equal(drafts[2].minutes,60);
+});

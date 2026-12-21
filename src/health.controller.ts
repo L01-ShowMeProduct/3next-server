@@ -8,6 +8,6 @@ export class HealthController {
   @Get('healthz')
   @ApiOperation({ summary: 'Kiểm tra backend sẵn sàng nhận request' })
   health() {
-    return { status: 'ok', service: '3next-api', timeSemantics: 'utc' };
+    return { status: 'ok', service: '3next-api', apiVersion: 2, timeSemantics: 'utc' };
   }
 }

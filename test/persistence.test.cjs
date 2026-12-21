@@ -1,10 +1,10 @@
 require('reflect-metadata');
+const { services } = require('./session.cjs');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { TasksService } = require('../dist/tasks/tasks.service');
 
 function withDataDir(fn) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), '3next-'));
@@ -21,14 +21,14 @@ function withDataDir(fn) {
 
 test('tasks survive a server restart when DATA_DIR is set', () => {
   withDataDir(() => {
-    const first = new TasksService();
+    const first = services().tasks;
     const keep = first.create({ title: 'Giữ lại', due: '2026-12-20T09:00:00+07:00', hasTime: true });
     const done = first.create({ title: 'Đã xong' });
     first.updateStatus(done.id, 'done');
     const gone = first.create({ title: 'Xóa' });
     first.remove(gone.id);
 
-    const second = new TasksService(); // giả lập khởi động lại
+    const second = services().tasks; // giả lập khởi động lại
     const all = second.findAll().tasks;
     assert.deepEqual(all.map((t) => t.title).sort(), ['Giữ lại', 'Đã xong'].sort());
     assert.equal(all.find((t) => t.id === keep.id).hasTime, true);
@@ -38,31 +38,47 @@ test('tasks survive a server restart when DATA_DIR is set', () => {
 
 test('bulkCreate and reorder are persisted', () => {
   withDataDir(() => {
-    const first = new TasksService();
+    const first = services().tasks;
     const [a] = first.bulkCreate([
       { title: 'A', due: null, hasTime: false, priority: 'medium', minutes: null, status: 'open', completedAt: null, sourceId: 's', manualOrder: null },
     ]);
     first.reorder({ orders: [{ id: a.id, manualOrder: 3 }] });
-    const second = new TasksService();
+    const second = services().tasks;
     assert.equal(second.findAll().tasks[0].manualOrder, 3);
   });
 });
 
 test('a corrupt data file does not stop the server from starting', () => {
   withDataDir((dir) => {
-    fs.writeFileSync(path.join(dir, 'tasks.json'), '{khong phai json');
-    const service = new TasksService();
+    fs.writeFileSync(path.join(dir, 'tasks-v2.json'), '{khong phai json');
+    const service = services().tasks;
     assert.equal(service.findAll().total, 0);
     service.create({ title: 'Vẫn tạo được' });
-    assert.equal(new TasksService().findAll().total, 1);
+    assert.equal(services().tasks.findAll().total, 1);
   });
 });
 
 test('without DATA_DIR nothing is written and memory is used', () => {
   const before = process.env.DATA_DIR;
   delete process.env.DATA_DIR;
-  const first = new TasksService();
+  const first = services().tasks;
   first.create({ title: 'Chỉ trong RAM' });
-  assert.equal(new TasksService().findAll().total, 0);
+  assert.equal(services().tasks.findAll().total, 0);
   if (before !== undefined) process.env.DATA_DIR = before;
+});
+
+test('private partitions survive restart without importing legacy tasks or storing bearer secrets', () => {
+  withDataDir(dir => {
+    const legacy = path.join(dir, 'tasks.json');
+    fs.writeFileSync(legacy, '[{"title":"legacy"}]');
+    const a = 'c'.repeat(64), b = 'd'.repeat(64);
+    assert.equal(services(a).tasks.findAll().total, 0);
+    services(a).tasks.create({title:'Only A'});
+    services(b).tasks.create({title:'Only B'});
+    assert.deepEqual(services(a).tasks.findAll().tasks.map(t => t.title), ['Only A']);
+    assert.deepEqual(services(b).tasks.findAll().tasks.map(t => t.title), ['Only B']);
+    assert.equal(fs.readFileSync(legacy,'utf8'), '[{"title":"legacy"}]');
+    const saved = fs.readFileSync(path.join(dir, 'tasks-v2.json'),'utf8');
+    assert.ok(!saved.includes(a) && !saved.includes(b));
+  });
 });

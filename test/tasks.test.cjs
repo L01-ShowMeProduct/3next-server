@@ -1,10 +1,10 @@
 require('reflect-metadata');
+const { services } = require('./session.cjs');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { TasksService } = require('../dist/tasks/tasks.service');
 
 test('normalizes ISO offsets and ranks the earlier deadline first', () => {
-  const service = new TasksService();
+  const service = services().tasks;
   const early = new Date(Date.now() + 48 * 3600_000);
   const offset = new Date(early.getTime() + 7 * 3600_000).toISOString().replace('Z', '+07:00');
   const first = service.create({ title: 'Earlier', due: offset, priority: 'medium' });
@@ -15,7 +15,7 @@ test('normalizes ISO offsets and ranks the earlier deadline first', () => {
 });
 
 test('normalizes updates, clears hasTime with due, and excludes completed tasks', () => {
-  const service = new TasksService();
+  const service = services().tasks;
   const task = service.create({ title: 'Task', due: '2026-11-10T09:00:00+07:00', hasTime: true });
   service.update(task.id, { due: '2026-11-11T10:00:00+07:00' });
   assert.equal(task.due, '2026-11-11T03:00:00.000Z');
@@ -26,7 +26,7 @@ test('normalizes updates, clears hasTime with due, and excludes completed tasks'
 });
 
 test('manual order still overrides automatic ranking', () => {
-  const service = new TasksService();
+  const service = services().tasks;
   const first = service.create({ title: 'Urgent', priority: 'high' });
   const second = service.create({ title: 'Pinned', priority: 'low' });
   service.reorder({ orders: [{ id: second.id, manualOrder: 0 }] });
@@ -34,7 +34,7 @@ test('manual order still overrides automatic ranking', () => {
 });
 
 test('rejects ambiguous or impossible timestamps before storing a task', () => {
-  const service = new TasksService();
+  const service = services().tasks;
   for (const due of ['2026-11-10', '2026-11-10T09:00:00', '2026-11-31T09:00:00Z']) {
     assert.throws(() => service.create({ title: 'Task', due }), error => error.getStatus?.() === 400);
   }
@@ -45,7 +45,7 @@ test('rejects ambiguous or impossible timestamps before storing a task', () => {
 });
 
 test('ranked list explains each position with a reason', () => {
-  const service = new TasksService();
+  const service = services().tasks;
   const hour = 3600_000;
   const late = service.create({ title: 'Trễ', due: new Date(Date.now() - 30 * hour).toISOString(), hasTime: true, priority: 'high' });
   const soon = service.create({ title: 'Sắp', due: new Date(Date.now() + 3 * hour).toISOString(), hasTime: true, priority: 'medium' });
@@ -62,7 +62,7 @@ test('ranked list explains each position with a reason', () => {
 });
 
 test('a manual order is explained as the user\'s own choice', () => {
-  const service = new TasksService();
+  const service = services().tasks;
   const a = service.create({ title: 'A' });
   service.reorder({ orders: [{ id: a.id, manualOrder: 1 }] });
   assert.equal(service.findAll('open', undefined, true).tasks[0].reason, 'Bạn đã tự sắp xếp việc này');

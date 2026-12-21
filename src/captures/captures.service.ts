@@ -4,6 +4,7 @@ import {
 } from '@nestjs/common';
 import { v4 as uuidv4 } from 'uuid';
 import { Capture, Task, TaskDraft } from '../shared/types';
+import { Installation } from '../shared/installation';
 import { TasksService } from '../tasks/tasks.service';
 import { parseLocal } from '../shared/parse-local';
 import { normalizeDue } from '../shared/deadline';
@@ -18,10 +19,13 @@ function extractionPrompt(text: string, capturedAt: string): string {
 
 @Injectable()
 export class CapturesService {
-  /** In-memory store */
-  private captures: Capture[] = [];
+  constructor(
+    private readonly tasksService: TasksService,
+    private readonly session: Installation,
+  ) {}
 
-  constructor(private readonly tasksService: TasksService) {}
+  private get captures() { return this.session.drafts; }
+  private set captures(value: Capture[]) { this.session.drafts = value; }
 
   // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -53,7 +57,7 @@ export class CapturesService {
       status: 'draft',
       drafts: [],
     };
-    this.captures.push(capture);
+    this.captures = [...this.captures, capture];
     return capture;
   }
 
@@ -223,7 +227,7 @@ export class CapturesService {
     if (idx === -1) throw new NotFoundException(`Capture "${id}" không tồn tại.`);
     if (this.captures[idx].status === 'pending')
       throw new ConflictException('Capture đang được tách. Vui lòng chờ trước khi huỷ.');
-    this.captures.splice(idx, 1);
+    this.captures = this.captures.filter(c => c.id !== id);
     return { message: `Capture "${id}" đã bị huỷ.` };
   }
 }

@@ -1,9 +1,8 @@
 require('reflect-metadata');
+const { services } = require('./session.cjs');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { CapturesService } = require('../dist/captures/captures.service');
-const { TasksService } = require('../dist/tasks/tasks.service');
-const service = () => new CapturesService(new TasksService());
+const service = () => services().captures;
 const geminiResponse = (tasks) => ({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ tasks }) }] } }] }) });
 const hasStatus = (status) => (error) => error.getStatus?.() === status;
 
@@ -148,8 +147,7 @@ test('invalid edits are rejected before any task is created and the capture stay
   const capture = captures.create({ text: 'Mai họp nhóm, mua sách', mode: 'text' });
   const parsed = await captures.parse(capture.id, { engine: 'local' });
   const [a, b] = parsed.drafts;
-  const tasks = new TasksService();
-  const isolated = new CapturesService(tasks);
+  const { tasks, captures: isolated } = services();
   const own = isolated.create({ text: 'Mai họp nhóm, mua sách', mode: 'text' });
   const ownDrafts = (await isolated.parse(own.id, { engine: 'local' })).drafts;
   // edit for a draft that is not selected
