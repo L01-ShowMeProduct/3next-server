@@ -26,12 +26,10 @@ Khai báo việc dùng AI trong dự án 3Next (CO3043, lớp L01). Nội dung k
 | Kiến trúc hệ thống và lựa chọn công nghệ | ChatGPT, Claude; L1 | Góp ý phương án và giải thích ưu, nhược điểm | Nhóm tự phân tích, đánh giá và quyết định | Thành |
 | Thiết kế Figma và prototype | Claude; L1 | Rà soát số liệu trong file Figma (component, độ tương phản, vùng bấm) và nhận xét | Tự thiết kế giao diện, design system, prototype; tự chỉnh sửa | Thành |
 | Kiểm thử tự động và thủ công, kiểm tra trên Android 13 | Claude, ChatGPT; L1 (kiểm thử tự động), L0 (thử thủ công) | Góp ý trường hợp kiểm thử, hỗ trợ sửa kiểm thử lỗi | Viết và chạy kiểm thử; tự thực hiện kịch bản thủ công trên Android 13 | Quân, Khoa |
-| Làm việc với người thử và phân tích phản hồi | Claude Code; L2 (phân tích và soạn kết quả); L0 (thu thập phản hồi) | Tổng hợp bảng vấn đề từ phản hồi, tính điểm trung bình và phân bố từ tệp trả lời, soạn chương đánh giá | Tự tìm người thử, gửi bảng hỏi, thu và loại phiếu không hợp lệ, đối chiếu số liệu với tệp trả lời gốc, quyết định các cải tiến | Quân, Chính |
-| Soạn báo cáo | Claude Code, Gemini; L2 | Soạn bản nháp phần lớn các chương, viết lại theo góp ý, biên dịch và kiểm tra tham chiếu, liên kết, số liệu | Cung cấp số liệu và quyết định nội dung, chỉnh sửa, đối chiếu với sản phẩm và mã nguồn; chương 3 do Khoa, chương 4 và 5 do Thành soạn | Quân, Chính, Khoa, Thành |
-| Landing page | Claude Code, Gemini; L2 | Soạn nội dung phần tải về, hướng dẫn cài đặt, ảnh chụp và nút góp ý; viết mã HTML và CSS cho phần này | Dựng trang gốc, chỉnh sửa, rà soát nội dung, liên kết và cập nhật bản phát hành | Chính, Quân |
-| Poster A0 | Claude Code; L3 | Thiết kế bố cục, chọn phông và màu, viết mã LaTeX và biên dịch ra PDF khổ A0 | Yêu cầu và duyệt thiết kế, chọn nội dung và ảnh, kiểm tra thông tin, mã QR và liên kết | Quân |
-| Sửa lỗi sau RC4: nhận giờ, giới hạn lượt gọi, lỗi đọc và ghi tệp, hàng đợi ngoại tuyến, tùy chọn Gemini, kèm kiểm thử | Claude Code; L3 | Tìm lỗi, viết mã sửa và bài kiểm thử, chạy kiểm thử, đẩy mã và kiểm tra bản triển khai | Yêu cầu sửa lỗi và quyết định đưa lên repo; việc chạy kiểm thử và thử trên máy chủ do Claude Code thực hiện | Quân |
-| Rà soát và chỉnh sửa báo cáo sau RC4 | Claude Code; L2 | Đối chiếu báo cáo với đề; sửa số liệu, thứ tự chương, trạng thái tính năng; viết đoạn mô tả thay đổi sau RC4 và phần khai báo cho đợt này | Yêu cầu rà soát và sửa | Quân |
+| Làm việc với người thử và phân tích phản hồi | Claude; L1 (phân tích và soạn kết quả); L0 (thu thập phản hồi) | Tổng hợp bảng vấn đề từ phản hồi, tính điểm trung bình và phân bố từ tệp trả lời, soạn chương đánh giá | Tự tìm người thử, gửi bảng hỏi, thu và loại phiếu không hợp lệ, đối chiếu số liệu với tệp trả lời gốc, quyết định các cải tiến | Quân, Chính |
+| Soạn báo cáo | Claude, Gemini; L1 | Soạn bản nháp các chương, biên dịch và kiểm tra tham chiếu, liên kết, số liệu | Cung cấp số liệu và quyết định nội dung, chỉnh sửa, đối chiếu với sản phẩm và mã nguồn | Quân, Chính, Khoa, Thành |
+| Landing page | Gemini; L2 | Soạn nội dung phần tải về, hướng dẫn cài đặt, ảnh chụp và nút góp ý; viết mã HTML và CSS cho phần này | Dựng trang gốc, chỉnh sửa, rà soát nội dung, liên kết và cập nhật bản phát hành | Chính, Quân |
+| Poster A0 | Gemini; L2 | Thiết kế bố cục, chọn phông và màu, viết mã LaTeX và biên dịch ra PDF khổ A0 | Yêu cầu và duyệt thiết kế, chọn nội dung và ảnh, kiểm tra thông tin, mã QR và liên kết | Quân |
 
 ## Tệp và mô-đun liên quan
 
@@ -48,7 +46,6 @@ Khai báo việc dùng AI trong dự án 3Next (CO3043, lớp L01). Nội dung k
 | Cách ly dữ liệu theo bản cài | `backend/src/shared/installation.ts`, `mobile/android/app/src/main/kotlin/com/showmeproduct/mobile/Installation.kt` |
 | Sentry, CI, triển khai | `mobile/lib/main.dart`, `.github/workflows/ci.yml`, `render.yaml`, `backend/Dockerfile`; kho `3next-server`: `.github/workflows/main_threenext-server.yml` |
 | Kiểm thử | `backend/test/`, `mobile/test/`, `android-widget/app/src/test/` |
-| Sửa lỗi sau RC4 | `backend/src/shared/` (`parse-local.ts`, `json-store.ts`, `installation.ts`, `rate-limit.ts`), `backend/src/setup.ts`, `backend/src/tasks/tasks.service.ts`, `backend/src/captures/captures.service.ts`, `backend/test/`, `mobile/lib/services/capture_api.dart`, `mobile/lib/services/offline_store.dart` |
 | Báo cáo, landing page, poster | `report/`, `docs/`, `poster/` |
 
 ## Nội dung nhóm tự làm, không dùng AI
