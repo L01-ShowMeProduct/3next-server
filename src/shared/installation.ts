@@ -1,4 +1,4 @@
-import { Inject, Injectable, Scope, UnauthorizedException } from '@nestjs/common';
+import { Inject, Injectable, Scope, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { REQUEST } from '@nestjs/core';
 import { createHash } from 'node:crypto';
 import type { Request } from 'express';
@@ -33,14 +33,26 @@ export class Installation {
     this.owner = createHash('sha256').update(match[1]).digest('hex');
   }
 
+  /** Trả bản sao, để sửa đổi chưa lưu được không lọt vào dữ liệu đang giữ. */
   load(): Task[] {
-    return this.db.tasks.get(this.owner) ?? [];
+    return (this.db.tasks.get(this.owner) ?? []).map(task => ({ ...task }));
   }
 
   save(tasks: Task[]) {
+    const previous = this.db.tasks.get(this.owner);
+    this.put(tasks);
+    try {
+      this.db.persist();
+    } catch (error) {
+      this.put(previous ?? []);
+      console.error('Không lưu được dữ liệu:', error);
+      throw new ServiceUnavailableException('Máy chủ chưa lưu được dữ liệu. Hãy thử lại.');
+    }
+  }
+
+  private put(tasks: Task[]) {
     if (tasks.length) this.db.tasks.set(this.owner, tasks);
     else this.db.tasks.delete(this.owner);
-    this.db.persist();
   }
 
   get drafts(): Capture[] {

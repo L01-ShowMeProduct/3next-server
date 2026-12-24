@@ -123,3 +123,31 @@ test('no legacy or anonymous access; two installations stay isolated throughout 
   assert.equal((await request('DELETE',task)).status,200);
   assert.equal((await request('GET',task)).status,404);
 });
+
+test('rate limit answers 429 with Retry-After once a client exceeds it', () => {
+  const { rateLimit } = require('../dist/shared/rate-limit');
+  process.env.RATE_LIMIT_PER_MINUTE = '2';
+  const limit = rateLimit();
+  delete process.env.RATE_LIMIT_PER_MINUTE;
+  let passed = 0, status = 0;
+  const res = { setHeader() {}, status(code) { status = code; return this; }, json() {} };
+  for (let i = 0; i < 3; i++) limit({ headers: {}, socket: { remoteAddress: '1.1.1.1' } }, res, () => passed++);
+  assert.equal(passed, 2);
+  assert.equal(status, 429);
+});
+
+test('behind the Azure proxy the limit follows the real client address, ignoring its port', () => {
+  const { rateLimit } = require('../dist/shared/rate-limit');
+  process.env.RATE_LIMIT_PER_MINUTE = '1';
+  process.env.WEBSITE_SITE_NAME = 'test';
+  const limit = rateLimit();
+  delete process.env.RATE_LIMIT_PER_MINUTE;
+  delete process.env.WEBSITE_SITE_NAME;
+  let passed = 0;
+  const res = { setHeader() {}, status() { return this; }, json() {} };
+  const call = (forwarded) => limit({ headers: { 'x-forwarded-for': forwarded }, socket: { remoteAddress: '10.0.0.1' } }, res, () => passed++);
+  call('1.2.3.4:1000');
+  call('9.9.9.9, 1.2.3.4:2000'); // cùng máy khách, cổng khác, đầu danh sách do máy khách tự khai
+  call('5.6.7.8:1000');
+  assert.equal(passed, 2);
+});

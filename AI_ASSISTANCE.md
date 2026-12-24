@@ -18,19 +18,39 @@ Khai báo việc dùng AI trong dự án 3Next (CO3043, lớp L01). Nội dung k
 | Giao diện ứng dụng Flutter (các màn hình, điều hướng) | Claude, ChatGPT; L1 | Góp ý, giải thích và hỗ trợ sửa lỗi giao diện | Tự dựng và chỉnh màn hình theo thiết kế Figma; kiểm thử giao diện và khả năng tiếp cận, chạy thử trên máy ảo | Khoa |
 | Kết nối API, lưu cục bộ và hàng đợi khi mất mạng | Claude, ChatGPT; L2 | Gợi ý và dựng mã gọi API, lưu cục bộ, hàng đợi; hỗ trợ gỡ lỗi | Tích hợp với backend, sửa mã; kiểm thử lưu cục bộ và hàng đợi, thử tắt, bật mạng trên máy ảo | Quân |
 | Mã Android gốc: nhận dạng giọng nói, widget Top 3, thông báo nhắc việc | Claude, ChatGPT; L2 | Dựng bản đầu widget Top 3 (Claude viết bản widget thử trong `android-widget/`); dựng và hỗ trợ sửa mã giọng nói, thông báo | Tích hợp với Flutter, chỉnh sửa; thử widget, thông báo và bản release trên máy ảo Android 13 | Khoa |
-| Backend: API Tasks và Captures, lưu bền bằng tệp JSON | Gemini, ChatGPT (Chính); L1 **[CẦN ĐIỀN: công cụ của Thành, nếu có]** | Giải thích, góp ý và hỗ trợ sửa lỗi; Claude viết bản backend NestJS ban đầu, sau đó nhóm thay bằng bản của nhóm | Viết mã API và lưu tệp, cấu hình, triển khai; chạy kiểm thử backend, kiểm tra dữ liệu còn sau khi khởi động lại | Chính, Thành |
+| Backend: API Tasks và Captures, lưu bền bằng tệp JSON | Gemini, ChatGPT (Chính); ChatGPT, Claude (Thành); L1 | Giải thích, góp ý và hỗ trợ sửa lỗi; Claude viết bản backend NestJS ban đầu, sau đó nhóm thay bằng bản của nhóm | Viết mã API và lưu tệp, cấu hình, triển khai; chạy kiểm thử backend, kiểm tra dữ liệu còn sau khi khởi động lại | Chính, Thành |
 | Bộ tách việc tiếng Việt theo quy tắc và tích hợp Gemini | Claude, ChatGPT; L2 | Gợi ý và dựng quy tắc tách câu, nhận ngày giờ; hỗ trợ sửa lỗi | Bổ sung quy tắc, kiểm tra bằng kiểm thử parser và bộ 30 câu tiếng Việt | Quân |
 | Xếp hạng Top 3 và lý do xếp hạng | Claude, ChatGPT; L1 | Góp ý công thức, hỗ trợ gỡ lỗi | Chọn tiêu chí và viết hàm xếp hạng; chạy kiểm thử và đối chiếu thứ tự Top 3 trên ứng dụng | Quân |
 | Cách ly dữ liệu theo bản cài (khóa riêng, API `/v2`) | Gemini, ChatGPT; L2 | Đề xuất và dựng một phần mã tạo khóa, phân vùng dữ liệu | Tích hợp ở ứng dụng và máy chủ; kiểm thử cách ly, thử hai khóa trên Azure | Chính |
 | Giám sát lỗi (Sentry), CI và triển khai lên Azure | Claude, ChatGPT, Gemini; L1 | Giải thích cách cấu hình, hỗ trợ gỡ lỗi | Tự cấu hình; kiểm tra bằng sự kiện thử trên Sentry, kết quả CI và máy chủ đang chạy | Quân, Chính |
-| Kiến trúc hệ thống và lựa chọn công nghệ | L0 | Không dùng | Nhóm tự phân tích và quyết định | Thành |
+| Kiến trúc hệ thống và lựa chọn công nghệ | ChatGPT, Claude; L1 | Góp ý phương án và giải thích ưu, nhược điểm | Nhóm tự phân tích, đánh giá và quyết định | Thành |
 | Thiết kế Figma và prototype | Claude; L1 | Rà soát số liệu trong file Figma (component, độ tương phản, vùng bấm) và nhận xét | Tự thiết kế giao diện, design system, prototype; tự chỉnh sửa | Thành |
 | Kiểm thử tự động và thủ công, kiểm tra trên Android 13 | Claude, ChatGPT; L1 (kiểm thử tự động), L0 (thử thủ công) | Góp ý trường hợp kiểm thử, hỗ trợ sửa kiểm thử lỗi | Viết và chạy kiểm thử; tự thực hiện kịch bản thủ công trên Android 13 | Quân, Khoa |
 | Làm việc với người thử và phân tích phản hồi | L0 | Không dùng | Tự tìm người thử, ghi nhận và phân loại phản hồi | Chính |
+| Soạn báo cáo | Gemini; L1 | Góp ý cấu trúc, diễn đạt và rà soát | Tự soạn nội dung chính, chỉnh sửa và đối chiếu với sản phẩm | Quân, Chính |
+| Landing page | Gemini; L1 | Hỗ trợ soạn nội dung, viết mã và kiểm tra responsive | Tự dựng trang, chỉnh sửa, rà soát nội dung và liên kết | Chính, Quân |
+| Poster A0 | Gemini; L1 | Góp ý nội dung và bố cục | Tự thiết kế, chỉnh sửa và xác minh nội dung | Chính, Quân |
+
+## Tệp và mô-đun liên quan
+
+Đường dẫn tính từ gốc kho `3next`. Trong kho `3next-server`, nội dung của `backend/` nằm ở thư mục gốc.
+
+| Hạng mục | Tệp hoặc mô-đun |
+|---|---|
+| Giao diện ứng dụng Flutter | `mobile/lib/main.dart`, `mobile/lib/screens/`, `mobile/lib/widgets/design.dart`, `mobile/lib/models/` |
+| Kết nối API, lưu cục bộ, hàng đợi | `mobile/lib/services/capture_api.dart`, `mobile/lib/services/offline_store.dart` |
+| Android gốc: giọng nói, widget, thông báo | `mobile/android/app/src/main/`, `mobile/lib/services/widget_bridge.dart`, `mobile/lib/services/reminder_service.dart`, `mobile/lib/services/reminder_planner.dart`, `android-widget/` |
+| Backend: API Tasks và Captures, lưu tệp JSON | `backend/src/tasks/`, `backend/src/captures/`, `backend/src/shared/json-store.ts` |
+| Bộ tách việc tiếng Việt và Gemini | `backend/src/shared/parse-local.ts`, `backend/src/captures/captures.service.ts` |
+| Xếp hạng Top 3 và lý do | `backend/src/tasks/tasks.service.ts` |
+| Cách ly dữ liệu theo bản cài | `backend/src/shared/installation.ts`, `mobile/android/app/src/main/kotlin/com/showmeproduct/mobile/Installation.kt` |
+| Sentry, CI, triển khai | `mobile/lib/main.dart`, `.github/workflows/ci.yml`, `render.yaml`, `backend/Dockerfile`; kho `3next-server`: `.github/workflows/main_threenext-server.yml` |
+| Kiểm thử | `backend/test/`, `mobile/test/`, `android-widget/app/src/test/` |
+| Báo cáo, landing page, poster | `report/`, `docs/`, `poster/` |
 
 ## Nội dung nhóm tự làm, không dùng AI
 
-- Kiến trúc hệ thống, lựa chọn công nghệ và các quyết định sản phẩm.
+- Các quyết định sản phẩm.
 - Thiết kế giao diện, design system và prototype trên Figma (AI chỉ rà soát, không thiết kế).
 - Dữ liệu người dùng: khảo sát và phỏng vấn từ sinh viên thật, dùng thử và phản hồi của người ngoài nhóm. AI không tạo dữ liệu người dùng.
 - Kiểm thử thủ công trên ứng dụng.

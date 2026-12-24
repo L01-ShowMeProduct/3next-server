@@ -79,6 +79,20 @@ export function parseLocal(raw: string, capturedAt: string): TaskDraft[] {
 
   return chunks.map((chunk) => {
     const normalized = fold(chunk);
+    // Bỏ dấu làm "tôi" trông như "tối", "đem" như "đêm". Khi câu có dấu, từ chỉ buổi
+    // phải đúng dấu; chỉ câu gõ hoàn toàn không dấu mới được hiểu theo dạng không dấu.
+    const unaccented = chunk.toLowerCase() === normalized;
+    const timing = normalized.replace(/\b(?:sang|chieu|toi|dem|trua)\b/g, (word, at: number) => {
+      const written = chunk.slice(at, at + word.length);
+      const rest = chunk.slice(at + word.length);
+      // "tối ưu", "tối đa", "chiều dài" đúng dấu nhưng không chỉ buổi.
+      const compound =
+        (word === 'toi' && /^\s+(?:ưu|uu|đa|thiểu|thieu)(?!\p{L})/iu.test(rest)) ||
+        (word === 'chieu' && /^\s+(?:dài|rộng|cao)(?!\p{L})/iu.test(rest));
+      return !compound && (unaccented || /^(?:sáng|chiều|tối|đêm|trưa)$/i.test(written))
+        ? word
+        : '_'.repeat(word.length);
+    });
     let day: Date | null = null;
     let hasTime = false;
     let hour = 23, minute = 59;
@@ -93,7 +107,7 @@ export function parseLocal(raw: string, capturedAt: string): TaskDraft[] {
       /\b(?:truoc\s+)?(?:ngay\s+)?(\d{1,2})[\/.\-](\d{1,2})(?:[\/.\-](\d{4}))?\b/,
     );
     const relative = [
-      ...normalized.matchAll(
+      ...timing.matchAll(
         /\b(?:ngay kia|ngay mot|hom nay|toi nay|sang nay|chieu nay|trua nay|dem nay|ngay mai|sang mai|chieu mai|toi mai|trua mai|mai)\b/g,
       ),
     ].find(
@@ -154,15 +168,31 @@ export function parseLocal(raw: string, capturedAt: string): TaskDraft[] {
       take(week);
     }
 
-    const time = normalized.match(
+    const time = timing.match(
       /\b(?:(?:luc|truoc|vao)\s+)?(\d{1,2})\s*(?:h|gio|:)(?:\s*(\d{1,2}))?(?:\s*(?:phut))?(?:\s*(sang|chieu|toi|dem|trua))?\b/,
     );
     if (time) {
       hour = Number(time[1]);
       minute = Number(time[2] || 0);
-      const period =
-        time[3] || (/(?:chieu|toi|dem)/.test(normalized) ? 'chieu' : '');
-      if (period && hour < 12) hour += 12;
+      const period = time[3] || timing.match(/\b(?:chieu|toi|dem)\b/)?.[0] || '';
+      const night = period === 'toi' || period === 'dem';
+      if (night && hour === 12) {
+        // "12h đêm" là nửa đêm cuối ngày được nhắc đến: giữ trong ngày đó để không trễ hạn.
+        if (!minute) {
+          hour = 23;
+          minute = 59;
+        } else {
+          hour = 0;
+          day?.setUTCDate(day.getUTCDate() + 1);
+        }
+      } else if (hour < 12) {
+        // "9h sáng" và "1h đêm" giữ nguyên; "11h trưa" là 11 giờ, còn "1h trưa" là 13 giờ.
+        const afternoon =
+          period === 'trua' ? hour < 10
+          : period === 'dem' ? hour > 4
+          : period === 'chieu' || period === 'toi';
+        if (afternoon) hour += 12;
+      }
       if (hour > 23 || minute > 59) {
         warning = 'Giờ trong câu chưa hợp lệ; bạn hãy chọn lại.';
         hour = 23;

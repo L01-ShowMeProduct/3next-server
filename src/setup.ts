@@ -1,9 +1,11 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import { rateLimit } from './shared/rate-limit';
 
 /** Use the same validation and API contract in production and HTTP regression tests. */
 export function configureApp(app: INestApplication): void {
   app.enableCors();
+  app.use('/v2', rateLimit());
   app.use('/v2', (_req, res, next) => {
     res.setHeader('Cache-Control', 'private, no-store');
     next();

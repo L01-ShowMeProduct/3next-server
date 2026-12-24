@@ -86,3 +86,33 @@ test('explicit priority labels and trailing duration qualifiers', () => {
   assert.equal(drafts[2].title,'Họp nhóm');
   assert.equal(drafts[2].minutes,60);
 });
+
+test('pronouns and verbs that only look like a time of day do not move the hour', () => {
+  const vietnam = text => {
+    const [draft] = parseLocal(text, reference);
+    return [draft.title, new Date(Date.parse(draft.due) + 7 * 3600000).toISOString().slice(11, 16)];
+  };
+  assert.deepEqual(vietnam('Mai 9h tôi họp nhóm'), ['Tôi họp nhóm', '09:00']);
+  assert.deepEqual(vietnam('Mai 9h đem laptop đi sửa'), ['Đem laptop đi sửa', '09:00']);
+  assert.deepEqual(vietnam('Mai 9h sang nhà Nam'), ['Sang nhà Nam', '09:00']);
+  assert.deepEqual(vietnam('Mai 9h xem demo'), ['Xem demo', '09:00']);
+  assert.deepEqual(vietnam('Tôi mai đi học'), ['Tôi đi học', '23:59']);
+  assert.deepEqual(vietnam('Mai 9h sáng họp'), ['Họp', '09:00']);
+  assert.deepEqual(vietnam('9h sáng mai họp'), ['Họp', '09:00']);
+  assert.deepEqual(vietnam('Mai 11h trưa họp'), ['Họp', '11:00']);
+  assert.deepEqual(vietnam('Mai 1h trưa họp'), ['Họp', '13:00']);
+  assert.deepEqual(vietnam('Mai 9h tối họp'), ['Họp', '21:00']);
+  assert.deepEqual(vietnam('Tối mai 8h họp'), ['Họp', '20:00']);
+  assert.deepEqual(vietnam('mai 9h toi hop'), ['Hop', '21:00']);
+});
+
+test('compound words and midnight hours are read correctly', () => {
+  const vietnam = text => new Date(Date.parse(parseLocal(text, reference)[0].due) + 7 * 3600000).toISOString().slice(0, 16);
+  assert.equal(vietnam('Mai 9h học tối ưu'), '2026-11-04T09:00');
+  assert.equal(vietnam('Mai 9h đo chiều dài phòng'), '2026-11-04T09:00');
+  assert.equal(vietnam('Mai 12h đêm nộp bài'), '2026-11-04T23:59');
+  assert.equal(vietnam('Mai 12h30 đêm nộp bài'), '2026-11-05T00:30');
+  assert.equal(vietnam('Mai 1h đêm trực'), '2026-11-04T01:00');
+  assert.equal(vietnam('Mai 10h đêm trực'), '2026-11-04T22:00');
+  assert.equal(vietnam('Mai 12h trưa họp'), '2026-11-04T12:00');
+});

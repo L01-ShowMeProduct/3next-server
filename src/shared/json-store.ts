@@ -18,24 +18,33 @@ export class JsonFileStore<T> {
 
   load(): T[] {
     if (!this.file) return [];
+    let text: string;
     try {
-      const data = JSON.parse(readFileSync(this.file, 'utf8'));
-      return Array.isArray(data) ? (data as T[]) : [];
-    } catch {
-      return [];
+      text = readFileSync(this.file, 'utf8');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      // Không đọc được file đang có: dừng lại, nếu chạy tiếp thì lần lưu sau sẽ ghi đè mất dữ liệu.
+      throw error;
     }
+    try {
+      const data = JSON.parse(text);
+      if (Array.isArray(data)) return data as T[];
+    } catch {
+      // Xử lý chung với trường hợp sai định dạng ở dưới.
+    }
+    // Giữ lại file hỏng để còn khôi phục được.
+    const backup = `${this.file}.corrupt-${Date.now()}`;
+    renameSync(this.file, backup);
+    console.error(`File dữ liệu bị hỏng, đã chuyển sang ${backup}`);
+    return [];
   }
 
-  /** Ghi ra file tạm rồi đổi tên, để file đang dùng không bao giờ bị ghi dở. */
+  /** Ghi ra file tạm rồi đổi tên, để file đang dùng không bao giờ bị ghi dở. Ghi lỗi thì ném ra cho nơi gọi. */
   save(items: T[]): void {
     if (!this.file) return;
-    try {
-      mkdirSync(dirname(this.file), { recursive: true });
-      const tmp = `${this.file}.tmp`;
-      writeFileSync(tmp, JSON.stringify(items));
-      renameSync(tmp, this.file);
-    } catch (error) {
-      console.error('Không lưu được dữ liệu:', error);
-    }
+    mkdirSync(dirname(this.file), { recursive: true });
+    const tmp = `${this.file}.tmp`;
+    writeFileSync(tmp, JSON.stringify(items));
+    renameSync(tmp, this.file);
   }
 }

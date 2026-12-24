@@ -53,6 +53,8 @@ test('a corrupt data file does not stop the server from starting', () => {
     fs.writeFileSync(path.join(dir, 'tasks-v2.json'), '{khong phai json');
     const service = services().tasks;
     assert.equal(service.findAll().total, 0);
+    const backup = fs.readdirSync(dir).find((name) => name.startsWith('tasks-v2.json.corrupt-'));
+    assert.equal(fs.readFileSync(path.join(dir, backup), 'utf8'), '{khong phai json');
     service.create({ title: 'Vẫn tạo được' });
     assert.equal(services().tasks.findAll().total, 1);
   });
@@ -80,5 +82,19 @@ test('private partitions survive restart without importing legacy tasks or stori
     assert.equal(fs.readFileSync(legacy,'utf8'), '[{"title":"legacy"}]');
     const saved = fs.readFileSync(path.join(dir, 'tasks-v2.json'),'utf8');
     assert.ok(!saved.includes(a) && !saved.includes(b));
+  });
+});
+
+test('a failed write is reported and leaves the previous data unchanged', () => {
+  withDataDir((dir) => {
+    const service = services().tasks;
+    const kept = service.create({ title: 'Đã lưu' });
+    // Một thư mục nằm đúng chỗ file tạm làm mọi lần ghi sau đó thất bại.
+    fs.mkdirSync(path.join(dir, 'tasks-v2.json.tmp'));
+    const failed = (error) => error.getStatus() === 503;
+    assert.throws(() => service.create({ title: 'Không lưu được' }), failed);
+    assert.throws(() => service.updateStatus(kept.id, 'done'), failed);
+    assert.throws(() => service.remove(kept.id), failed);
+    assert.deepEqual(service.findAll().tasks.map((t) => [t.title, t.status]), [['Đã lưu', 'open']]);
   });
 });

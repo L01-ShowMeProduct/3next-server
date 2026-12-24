@@ -7,6 +7,9 @@ import { ReorderTasksDto } from './dto/reorder-tasks.dto';
 import { normalizeDue } from '../shared/deadline';
 import { Installation } from '../shared/installation';
 
+/** Trần số việc của một bản cài, để một khóa không làm đầy ổ lưu của máy chủ. */
+const MAX_TASKS = 2000;
+
 @Injectable()
 export class TasksService {
   constructor(private readonly store: Installation) {}
@@ -14,6 +17,11 @@ export class TasksService {
   // Read the current partition at mutation time, including after an async parse.
   private get tasks(): Task[] { return this.store.load(); }
   private persist(tasks: Task[]): void { this.store.save(tasks); }
+
+  private ensureRoom(adding: number): void {
+    if (this.tasks.length + adding > MAX_TASKS)
+      throw new BadRequestException(`Tối đa ${MAX_TASKS} việc. Hãy xóa bớt việc đã xong.`);
+  }
 
   // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -102,6 +110,7 @@ export class TasksService {
   }
 
   create(dto: CreateTaskDto): Task {
+    this.ensureRoom(1);
     const now = new Date().toISOString();
     const task: Task = {
       id: uuidv4(),
@@ -167,6 +176,7 @@ export class TasksService {
 
   /** Called by CapturesService when user confirms drafts */
   bulkCreate(items: Omit<Task, 'id' | 'createdAt'>[]): Task[] {
+    this.ensureRoom(items.length);
     const now = new Date().toISOString();
     const created: Task[] = items.map((item) => ({
       ...item,

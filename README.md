@@ -8,6 +8,12 @@
 - Phục vụ một tiến trình, một instance. Lưu việc trong `tasks-v2.json` dưới `DATA_DIR` (mặc định `/home/data` trên Azure App Service). Giữ riêng `tasks.json` cũ vì không thể xác định chủ sở hữu. Không công khai hoặc tự chuyển các việc cũ. Bản nháp chỉ ở bộ nhớ. Nếu không có thư mục dữ liệu thì khởi động lại sẽ mất dữ liệu.
 - GitHub Actions triển khai nhánh main lên Azure App Service. Sau khi triển khai, kiểm tra `/healthz` có `apiVersion: 2`, danh sách riêng giữa hai phiên và API từ chối yêu cầu không có khóa. Tránh khôi phục RC2 vì sẽ mở lại kho dữ liệu chung.
 
+## Giới hạn sử dụng
+
+- Mỗi địa chỉ IP gọi `/v2` tối đa 300 lần một phút (đổi bằng `RATE_LIMIT_PER_MINUTE`), vượt quá trả 429.
+- Mỗi bản cài lưu tối đa 2000 việc và 20 ghi chú đang tách.
+- Nếu `tasks-v2.json` bị hỏng, server đổi tên thành `tasks-v2.json.corrupt-<thời điểm>` rồi chạy với kho trống, để còn khôi phục được.
+
 ## Deploy lên Render
 
 Trong Render Dashboard, chọn **New → Blueprint**, kết nối repo này, chọn nhánh `main` và áp dụng `render.yaml`. Backend nằm ở thư mục gốc repo. Blueprint dùng Node.js 22, chạy test khi build và kiểm tra `/healthz`. Chế độ tách theo quy tắc chạy ngay với `engine: local`.

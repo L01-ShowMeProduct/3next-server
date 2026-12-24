@@ -17,10 +17,10 @@ test('normalizes ISO offsets and ranks the earlier deadline first', () => {
 test('normalizes updates, clears hasTime with due, and excludes completed tasks', () => {
   const service = services().tasks;
   const task = service.create({ title: 'Task', due: '2026-11-10T09:00:00+07:00', hasTime: true });
-  service.update(task.id, { due: '2026-11-11T10:00:00+07:00' });
-  assert.equal(task.due, '2026-11-11T03:00:00.000Z');
-  service.update(task.id, { due: null });
-  assert.equal(task.hasTime, false);
+  const moved = service.update(task.id, { due: '2026-11-11T10:00:00+07:00' });
+  assert.equal(moved.due, '2026-11-11T03:00:00.000Z');
+  const cleared = service.update(task.id, { due: null });
+  assert.equal(cleared.hasTime, false);
   service.updateStatus(task.id, 'done');
   assert.equal(service.findAll('open', undefined, true).total, 0);
 });

@@ -57,7 +57,8 @@ export class CapturesService {
       status: 'draft',
       drafts: [],
     };
-    this.captures = [...this.captures, capture];
+    // Chỉ giữ 20 ghi chú gần nhất của mỗi bản cài, bỏ bản cũ chưa xác nhận.
+    this.captures = [...this.captures.slice(-19), capture];
     return capture;
   }
 
