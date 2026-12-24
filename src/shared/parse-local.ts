@@ -38,22 +38,24 @@ export function parseLocal(raw: string, capturedAt: string): TaskDraft[] {
     throw new Error('Nhập từ 1 đến 12.000 ký tự để tách việc.');
 
   const verbs =
-    '(?:nop|gui|hop|mua|san(?= sale\\b)|doc|lam|on|tra|in|sua|viet|goi|dang ky|hoan thanh|chuan bi|bo sung|thanh toan|don|tap|di|lay|kiem tra|tra loi|xem|bao cao|coi lai)';
+    '(?:nop|gui|hop|mua|san(?= sale\\b)|doc|lam|on|tra|in|sua|viet|goi|dang ky|hoan thanh|chuan bi|bo sung|thanh toan|dong tien|dat ve|an|don|tap|di|lay|kiem tra|tra loi|xem|bao cao|coi lai|khong can|khong phai)';
   const schedule =
-    '(?:ngay kia|ngay mot|hom nay|toi nay|sang nay|chieu nay|trua nay|dem nay|' +
+    '(?:khi ranh|luc ranh|ngay kia|ngay mot|hom nay|toi nay|sang nay|chieu nay|trua nay|dem nay|' +
     't[2-7]|truoc tuan sau|ngay mai|sang mai|chieu mai|toi mai|trua mai|mai|cuoi tuan|dau tuan sau|' +
     '(?:(?:sang|trua|chieu|toi|dem)\\s+)?(?:thu (?:hai|ba|tu|nam|sau|bay|[2-7])|chu nhat)(?: tuan (?:sau|nay))?|' +
     '(?:truoc\\s+)?(?:ngay\\s+)?\\d{1,2}[/.\\-]\\d{1,2}(?:[/.\\-]\\d{4})?|' +
-    '(?:luc\\s+)?\\d{1,2}\\s*(?:h|gio|:)\\s*\\d{0,2}(?:\\s*(?:sang|chieu|toi|dem|trua))?)';
+    '(?:luc\\s+)?\\d{1,2}\\s*(?:h|gio|:)\\s*\\d{0,2}(?:\\s*(?:sang|chieu|toi|dem|trua))?)(?=\\s|$)';
 
   const chunks = text
+    .replace(/\.\s*(?=deadline\s+\d)/giu, ', ')
     .split(/[;\n]+|[.!?](?=\s|$)/)
     .flatMap((p) => {
       const n = fold(p);
+      if (/^\s*[-•]\s+/.test(p)) return [p];
       const cuts = [
         ...n.matchAll(
           new RegExp(
-            '(?:,\\s*|\\s+(?:va|roi|sau do)\\s+)(?=(?:' + schedule + '\\s*){0,3}' +
+            '(?:,\\s*|\\s+(?:va|roi|sau do)\\s+)(?=(?:' + schedule + '\\s*){0,3}(?:nho\\s+)?' +
               verbs +
               '\\b)',
             'g',
@@ -63,6 +65,9 @@ export function parseLocal(raw: string, capturedAt: string): TaskDraft[] {
       let last = 0;
       const out: string[] = [];
       for (const cut of cuts) {
+        if (/\bmua\s/.test(n.slice(last, cut.index)) && /^sữa\b/iu.test(p.slice(cut.index! + cut[0].length))) continue;
+        if (/\blam xong\s+.+$/.test(n.slice(last, cut.index)) && /^gui\b/.test(n.slice(cut.index! + cut[0].length))) continue;
+        if (/\bhoan thanh$/.test(n.slice(last, cut.index)) && /^nop\b/.test(n.slice(cut.index! + cut[0].length))) continue;
         out.push(p.slice(last, cut.index));
         last = cut.index! + cut[0].length;
       }
@@ -70,13 +75,23 @@ export function parseLocal(raw: string, capturedAt: string): TaskDraft[] {
       return out;
     })
     .map((p) => p.trim().replace(/^[,\s]+|[,\s]+$/g, ''))
-    .filter((p) => /[\p{L}\p{N}]/u.test(p));
+    .flatMap((p) => {
+      const list = p.match(/^(.+?),\s*deadline lần lượt là\s+((?:\d{1,2},\s*)+\d{1,2})\/(\d{1,2})$/iu);
+      if (!list) return [p];
+      const dates = list[2].split(',');
+      const count = list[1].match(/\b(\d+)\s+môn\b/iu);
+      if (!count || Number(count[1]) !== dates.length) return [p];
+      return dates.map((date, index) => list[1].replace(count[0], 'môn') + ' (' + (index + 1) + ') ' + date.trim() + '/' + list[3]);
+    })
+    .filter((p) => /[\p{L}\p{N}]/u.test(p) && !/^(?:(?:hom nay|mai|ngay mai)\s+)?khong (?:can|phai)\b/.test(fold(p)));
 
   if (!chunks.length)
     throw new Error('Chưa tìm thấy công việc. Bạn thử viết rõ việc cần làm nhé.');
   if (chunks.length > 60)
     throw new Error('Mỗi lần hãy ghi tối đa 60 công việc.');
 
+  let previousDay: Date | null = null;
+  let previousEvening = false;
   return chunks.map((chunk) => {
     const normalized = fold(chunk);
     let day: Date | null = null;
@@ -109,7 +124,12 @@ export function parseLocal(raw: string, capturedAt: string): TaskDraft[] {
     );
     const week = normalized.match(/\b(?:cuoi tuan|dau tuan sau|truoc tuan sau)\b/);
 
-    if (absolute) {
+    const hasSecondDeadline = absolute && relative && /deadline\s+\d/.test(normalized);
+    if (hasSecondDeadline) {
+      take(absolute);
+      warning = 'Có hai mốc thời gian. Hãy kiểm tra lại hạn.';
+    }
+    if (absolute && !hasSecondDeadline) {
       const dd = Number(absolute[1]),
         mm = Number(absolute[2]) - 1,
         yy = Number(absolute[3] || vietnamReference.getUTCFullYear());
@@ -154,15 +174,18 @@ export function parseLocal(raw: string, capturedAt: string): TaskDraft[] {
       take(week);
     }
 
-    const time = normalized.match(
+    const recurring = /\b(?:hang ngay|moi ngay)\b/.test(normalized);
+    const time = recurring ? null : normalized.match(
       /\b(?:(?:luc|truoc|vao)\s+)?(\d{1,2})\s*(?:h|gio|:)(?:\s*(\d{1,2}))?(?:\s*(?:phut))?(?:\s*(sang|chieu|toi|dem|trua))?\b/,
     );
     if (time) {
+      const inherited = !day && !warning && previousDay !== null;
+      if (inherited) day = new Date(previousDay!.getTime());
       hour = Number(time[1]);
       minute = Number(time[2] || 0);
       const period =
-        time[3] || (/(?:chieu|toi|dem)/.test(normalized) ? 'chieu' : '');
-      if (period && hour < 12) hour += 12;
+        time[3] || (/(?:chieu|toi|dem) (?:nay|mai)\b/.test(normalized) || (inherited && previousEvening) ? 'chieu' : '');
+      if (/^(?:chieu|toi|dem)$/.test(period) && hour < 12) hour += 12;
       if (hour > 23 || minute > 59) {
         warning = 'Giờ trong câu chưa hợp lệ; bạn hãy chọn lại.';
         hour = 23;
@@ -173,6 +196,9 @@ export function parseLocal(raw: string, capturedAt: string): TaskDraft[] {
       } else warning = 'Có giờ nhưng chưa rõ ngày. Bạn hãy bổ sung thời hạn.';
     }
 
+    if (recurring) warning = 'Lịch lặp cần được thiết lập riêng.';
+    previousDay = day;
+    previousEvening = hasTime && hour >= 18 && /\b(?:toi|dem)\b/.test(normalized);
     if (day) day.setUTCHours(hour, minute, 0, 0);
     const due = day ? new Date(day.getTime() - VN_OFFSET_MS) : null;
 
@@ -192,6 +218,10 @@ export function parseLocal(raw: string, capturedAt: string): TaskDraft[] {
     }
     const label = normalized.match(/(?:^|,)\s*(high|medium|low)\s*(?=,|$)/);
     if (label) take(label);
+    take(normalized.match(/^uu tien (?:cao|thap)\s*:\s*/));
+    take(normalized.match(/\b(?:dung quen|nho|ranh thi|khi ranh|minh phai)\s+/));
+    take(normalized.match(/,\s*khong gap$/));
+    take(normalized.match(/,\s*viec nay quan trong$/));
 
     let title = '';
     let cursor = 0;
@@ -204,13 +234,14 @@ export function parseLocal(raw: string, capturedAt: string): TaskDraft[] {
       .replace(/\s+/g, ' ')
       .replace(/\s*(?:trước|lúc|vào|hạn|deadline|đến hạn)\s*$/iu, '')
       .replace(/,\s*,/g, ',')
+      .replace(/^(?:mình phải|nhớ)\s+/iu, '')
       .replace(/^[\s,:\-]+|[\s,:\-]+$/g, '')
       .trim();
     if (!title) title = chunk;
     title = title.charAt(0).toLocaleUpperCase('vi-VN') + title.slice(1);
 
     const urgent = /\b(gap|khan cap|quan trong|uu tien cao)\b/.test(normalized);
-    const low = /\b(khong gap|uu tien thap|luc ranh)\b/.test(normalized);
+    const low = /\b(khong gap|uu tien thap|luc ranh|khi ranh|ranh thi)\b/.test(normalized);
     const priority: Priority = label
       ? label[1] as Priority
       : low
