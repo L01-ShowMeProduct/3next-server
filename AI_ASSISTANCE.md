@@ -30,6 +30,8 @@ Khai báo việc dùng AI trong dự án 3Next (CO3043, lớp L01). Nội dung k
 | Soạn báo cáo | Gemini; L1 | Góp ý cấu trúc, diễn đạt và rà soát | Tự soạn nội dung chính, chỉnh sửa và đối chiếu với sản phẩm | Quân, Chính |
 | Landing page | Gemini; L1 | Hỗ trợ soạn nội dung, viết mã và kiểm tra responsive | Tự dựng trang, chỉnh sửa, rà soát nội dung và liên kết | Chính, Quân |
 | Poster A0 | Gemini; L1 | Góp ý nội dung và bố cục | Tự thiết kế, chỉnh sửa và xác minh nội dung | Chính, Quân |
+| Sửa lỗi sau RC4: nhận giờ, giới hạn lượt gọi, lỗi đọc và ghi tệp, hàng đợi ngoại tuyến, tùy chọn Gemini, kèm kiểm thử | Claude Code; L3 | Tìm lỗi, viết mã sửa và bài kiểm thử, chạy kiểm thử, đẩy mã và kiểm tra bản triển khai | Yêu cầu sửa lỗi và quyết định đưa lên repo; việc chạy kiểm thử và thử trên máy chủ do Claude Code thực hiện | Quân |
+| Rà soát và chỉnh sửa báo cáo sau RC4 | Claude Code; L2 | Đối chiếu báo cáo với đề; sửa số liệu, thứ tự chương, trạng thái tính năng; viết đoạn mô tả thay đổi sau RC4 và phần khai báo cho đợt này | Yêu cầu rà soát và sửa | Quân |
 
 ## Tệp và mô-đun liên quan
 
@@ -46,6 +48,7 @@ Khai báo việc dùng AI trong dự án 3Next (CO3043, lớp L01). Nội dung k
 | Cách ly dữ liệu theo bản cài | `backend/src/shared/installation.ts`, `mobile/android/app/src/main/kotlin/com/showmeproduct/mobile/Installation.kt` |
 | Sentry, CI, triển khai | `mobile/lib/main.dart`, `.github/workflows/ci.yml`, `render.yaml`, `backend/Dockerfile`; kho `3next-server`: `.github/workflows/main_threenext-server.yml` |
 | Kiểm thử | `backend/test/`, `mobile/test/`, `android-widget/app/src/test/` |
+| Sửa lỗi sau RC4 | `backend/src/shared/` (`parse-local.ts`, `json-store.ts`, `installation.ts`, `rate-limit.ts`), `backend/src/setup.ts`, `backend/src/tasks/tasks.service.ts`, `backend/src/captures/captures.service.ts`, `backend/test/`, `mobile/lib/services/capture_api.dart`, `mobile/lib/services/offline_store.dart` |
 | Báo cáo, landing page, poster | `report/`, `docs/`, `poster/` |
 
 ## Nội dung nhóm tự làm, không dùng AI
